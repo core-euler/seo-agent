@@ -1,3 +1,5 @@
+from pathlib import Path
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -10,6 +12,9 @@ class Settings(BaseSettings):
     yandex_oauth_token: str = ""
     target_site: str = "neolombard.ru"
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8")
+    model_config = SettingsConfigDict(
+        env_file=Path(__file__).resolve().parents[2] / ".env", 
+        env_file_encoding="utf-8"
+        )
 
 settings = Settings()
