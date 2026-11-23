@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     app_env: str = "dev"
     llm_base_url: str = ""
     llm_api_key: str = ""
+    llm_model: str = "deepseek-v4-flash"
     bitrix_webhook_url: str = ""
     bitrix_bot_code: str = "seo_agent"
     bitrix_bot_name: str = "SEO Agent"
