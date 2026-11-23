@@ -53,3 +53,37 @@ def register_bot(code: str, bot_token: str, name: str, transport=None) -> int:
         transport=transport,
     )
     return result["bot"]["id"]
+
+
+def get_events(bot_id: int, bot_token: str, limit: int = 50, transport=None) -> dict:
+    """Забирает очередь событий бота методом imbot.v2.Event.get.
+
+    fetch-режим: события копятся на стороне Битрикс24, приложение забирает
+    их само — обработчик и публичный URL не нужны.
+    Параметры: botId, botToken, limit.
+    Возвращает result целиком: events, nextOffset, hasMore.
+    """
+    return call(
+        "imbot.v2.Event.get",
+        {"botId": bot_id, "botToken": bot_token, "limit": limit},
+        transport=transport,
+    )
+
+
+def send_message(bot_id: int, bot_token: str, dialog_id: str, text: str, transport=None) -> dict:
+    """Отправляет сообщение в диалог методом imbot.v2.Chat.Message.send.
+
+    Параметры: botId, botToken, dialogId, fields.message.
+    dialogId: для личного чата — id собеседника, для группового — "chatN".
+    Возвращает result (внутри messageId).
+    """
+    return call(
+        "imbot.v2.Chat.Message.send",
+        {
+            "botId": bot_id,
+            "botToken": bot_token,
+            "dialogId": dialog_id,
+            "fields": {"message": text},
+        },
+        transport=transport,
+    )
