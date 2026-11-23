@@ -10,6 +10,15 @@ class BitrixError(Exception):
 
 
 def call(method: str, params: dict, transport=None) -> dict:
+    """Вызывает метод REST Битрикс24 через входящий вебхук.
+
+    Запрос: POST на адрес {bitrix_webhook_url}{method}, тело — JSON из params.
+    Ответ Битрикса — единая обёртка:
+    успех: {"result": ..., "time": ...};
+    ошибка: {"error": "КОД", "error_description": "текст"}.
+
+    Возвращает поле result. При наличии error бросает BitrixError.
+    """
     url = f"{settings.bitrix_webhook_url}{method}"
     client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     response = client.post(url, json=params)
@@ -18,3 +27,29 @@ def call(method: str, params: dict, transport=None) -> dict:
     if "error" in data:
         raise BitrixError(data["error"], data.get("error_description", ""))
     return data["result"]
+
+
+def register_bot(code: str, bot_token: str, name: str, transport=None) -> int:
+    """Регистрирует бота методом imbot.v2.Bot.register.
+
+    В fields уходят: code (технический код, латиницей), botToken (секрет,
+    не длиннее 40 символов), type="bot", eventMode="fetch", properties.name
+    (отображаемое имя в чате).
+    eventMode="fetch" — события забираем опросом, публичный URL не нужен.
+
+    Возвращает botId (result.bot.id) для всех последующих вызовов.
+    """
+    result = call(
+        "imbot.v2.Bot.register",
+        {
+            "fields": {
+                "code": code,
+                "botToken": bot_token,
+                "type": "bot",
+                "eventMode": "fetch",
+                "properties": {"name": name},
+            }
+        },
+        transport=transport,
+    )
+    return result["bot"]["id"]
