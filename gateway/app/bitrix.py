@@ -2,6 +2,7 @@ import httpx2
 
 from app.config import settings
 
+
 class BitrixError(Exception):
     def __init__(self, code: str, description: str = ""):
         self.code = code
@@ -19,73 +20,51 @@ def call(method: str, params: dict, transport=None) -> dict:
 
     Возвращает поле result. При наличии error бросает BitrixError.
     """
-    url = f"{settings.bitrix_webhook_url}{method}"
+    url = f"{settings.bitrix_webhook_url.rstrip('/')}/{method}"
     client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     response = client.post(url, json=params)
     data = response.json()
-
     if "error" in data:
         raise BitrixError(data["error"], data.get("error_description", ""))
     return data["result"]
 
 
-def register_bot(code: str, bot_token: str, name: str, transport=None) -> int:
-    """Регистрирует бота методом imbot.v2.Bot.register.
+def register_bot(code: str, name: str, client_id: str, event_handler: str, transport=None) -> int:
+    """Регистрирует чат-бота устаревшим методом imbot.register (webhook-режим).
 
-    В fields уходят: code (технический код, латиницей), botToken (секрет,
-    не длиннее 40 символов), type="bot", eventMode="fetch", properties.name
-    (отображаемое имя в чате).
-    eventMode="fetch" — события забираем опросом, публичный URL не нужен.
-
-    Возвращает botId (result.bot.id) для всех последующих вызовов.
+    Параметры: CODE (уникальный код), TYPE="B", EVENT_HANDLER (URL приёма
+    событий), CLIENT_ID (ключ вебхука, нужен во всех следующих вызовах),
+    PROPERTIES.NAME.
+    Возвращает id бота (result).
     """
     result = call(
-        "imbot.v2.Bot.register",
+        "imbot.register",
         {
-            "fields": {
-                "code": code,
-                "botToken": bot_token,
-                "type": "bot",
-                "eventMode": "fetch",
-                "properties": {"name": name},
-            }
+            "CODE": code,
+            "TYPE": "B",
+            "EVENT_HANDLER": event_handler,
+            "CLIENT_ID": client_id,
+            "PROPERTIES": {"NAME": name},
         },
         transport=transport,
     )
-    return result["bot"]["id"]
+    return int(result)
 
 
-def get_events(bot_id: int, bot_token: str, offset: int = 0, limit: int = 50, transport=None) -> dict:
-    """Забирает события бота методом imbot.v2.Event.get.
+def send_message(bot_id: int, client_id: str, dialog_id: str, text: str, transport=None) -> dict:
+    """Отправляет сообщение от бота устаревшим методом imbot.message.add.
 
-    fetch-режим: события копятся на стороне Битрикс24, приложение забирает
-    их само — обработчик и публичный URL не нужны.
-    Параметры: botId, botToken, offset, limit.
-    offset подтверждает события с ID меньше указанного — передаётся
-    nextOffset из предыдущего ответа. Первый вызов — без offset (0).
-    Возвращает result целиком: events, nextOffset, hasMore.
+    Параметры: BOT_ID, DIALOG_ID (id пользователя или chatN), MESSAGE,
+    CLIENT_ID (тот же, что при регистрации).
+    Возвращает result (id сообщения).
     """
     return call(
-        "imbot.v2.Event.get",
-        {"botId": bot_id, "botToken": bot_token, "offset": offset, "limit": limit},
-        transport=transport,
-    )
-
-
-def send_message(bot_id: int, bot_token: str, dialog_id: str, text: str, transport=None) -> dict:
-    """Отправляет сообщение в диалог методом imbot.v2.Chat.Message.send.
-
-    Параметры: botId, botToken, dialogId, fields.message.
-    dialogId: для личного чата — id собеседника, для группового — "chatN".
-    Возвращает result (внутри messageId).
-    """
-    return call(
-        "imbot.v2.Chat.Message.send",
+        "imbot.message.add",
         {
-            "botId": bot_id,
-            "botToken": bot_token,
-            "dialogId": dialog_id,
-            "fields": {"message": text},
+            "BOT_ID": bot_id,
+            "DIALOG_ID": dialog_id,
+            "MESSAGE": text,
+            "CLIENT_ID": client_id,
         },
         transport=transport,
     )

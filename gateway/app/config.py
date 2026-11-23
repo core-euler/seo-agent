@@ -2,23 +2,24 @@ from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-class Settings(BaseSettings):
 
+class Settings(BaseSettings):
     app_name: str = "SEO Agent"
     app_env: str = "dev"
     llm_base_url: str = ""
     llm_api_key: str = ""
     bitrix_webhook_url: str = ""
     bitrix_bot_code: str = "seo_agent"
-    bitrix_bot_token: str = ""
     bitrix_bot_name: str = "SEO Agent"
+    bitrix_client_id: str = "seo_agent_client"
+    public_base_url: str = ""
     yandex_oauth_token: str = ""
     target_site: str = "neolombard.ru"
-    poll_interval_seconds: int = 5
 
     model_config = SettingsConfigDict(
-        env_file=Path(__file__).resolve().parents[2] / ".env", 
-        env_file_encoding="utf-8"
-        )
+        env_file=Path(__file__).resolve().parents[2] / ".env",
+        env_file_encoding="utf-8",
+    )
+
 
 settings = Settings()

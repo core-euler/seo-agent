@@ -1,4 +1,4 @@
-from app.bot import handle_message, process_events
+from app.bot import handle_message, handle_webhook_event
 
 
 def test_report_command():
@@ -17,32 +17,14 @@ def test_unknown_command():
     assert "отчёт" in response
 
 
-def test_process_events_empty():
-    assert process_events([]) == []
+def test_webhook_event_replies():
+    payload = {
+        "event": "ONIMBOTMESSAGEADD",
+        "data": {"PARAMS": {"MESSAGE": "справка", "DIALOG_ID": "27"}},
+    }
+    assert handle_webhook_event(payload) == ("27", handle_message("справка"))
 
 
-def test_process_events_replies_to_message():
-    events = [
-        {
-            "type": "ONIMBOTV2MESSAGEADD",
-            "data": {
-                "message": {"text": "справка"},
-                "chat": {"dialogId": "123"},
-            },
-        }
-    ]
-    replies = process_events(events)
-    assert replies == [("123", handle_message("справка"))]
-
-
-def test_process_events_ignores_other_types():
-    events = [
-        {"type": "ONIMBOTV2BOTDELETE", "data": {}},
-        {
-            "type": "ONIMBOTV2MESSAGEADD",
-            "data": {"message": {"text": "отчёт"}, "chat": {"dialogId": "45"}},
-        },
-    ]
-    replies = process_events(events)
-    assert len(replies) == 1
-    assert replies[0][0] == "45"
+def test_webhook_event_ignores_other():
+    payload = {"event": "ONIMBOTDELETE", "data": {}}
+    assert handle_webhook_event(payload) is None

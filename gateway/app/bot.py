@@ -11,19 +11,16 @@ def handle_message(text: str) -> str:
     return "Не знаю такую команду\n" + help_text
 
 
-def process_events(events: list[dict]) -> list[tuple[str, str]]:
-    """Разбирает события бота и формирует ответы.
+def handle_webhook_event(payload: dict) -> tuple[str, str] | None:
+    """Разбирает входящее событие webhook Битрикс24.
 
-    Из событий типа ONIMBOTV2MESSAGEADD достаёт текст сообщения и dialogId,
-    прогоняет текст через handle_message и собирает пары (dialogId, ответ).
-    События других типов игнорируются.
+    Для события ONIMBOTMESSAGEADD достаёт текст и dialogId из data.PARAMS,
+    прогоняет текст через handle_message и возвращает пару (dialogId, ответ).
+    Для остальных событий возвращает None.
     """
-    replies = []
-    for event in events:
-        if event.get("type") != "ONIMBOTV2MESSAGEADD":
-            continue
-        data = event.get("data", {})
-        text = data.get("message", {}).get("text", "")
-        dialog_id = data.get("chat", {}).get("dialogId", "")
-        replies.append((dialog_id, handle_message(text)))
-    return replies
+    if payload.get("event") != "ONIMBOTMESSAGEADD":
+        return None
+    params = payload.get("data", {}).get("PARAMS", {})
+    text = params.get("MESSAGE", "")
+    dialog_id = params.get("DIALOG_ID", "")
+    return dialog_id, handle_message(text)
