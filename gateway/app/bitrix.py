@@ -55,17 +55,19 @@ def register_bot(code: str, bot_token: str, name: str, transport=None) -> int:
     return result["bot"]["id"]
 
 
-def get_events(bot_id: int, bot_token: str, limit: int = 50, transport=None) -> dict:
-    """Забирает очередь событий бота методом imbot.v2.Event.get.
+def get_events(bot_id: int, bot_token: str, offset: int = 0, limit: int = 50, transport=None) -> dict:
+    """Забирает события бота методом imbot.v2.Event.get.
 
     fetch-режим: события копятся на стороне Битрикс24, приложение забирает
     их само — обработчик и публичный URL не нужны.
-    Параметры: botId, botToken, limit.
+    Параметры: botId, botToken, offset, limit.
+    offset подтверждает события с ID меньше указанного — передаётся
+    nextOffset из предыдущего ответа. Первый вызов — без offset (0).
     Возвращает result целиком: events, nextOffset, hasMore.
     """
     return call(
         "imbot.v2.Event.get",
-        {"botId": bot_id, "botToken": bot_token, "limit": limit},
+        {"botId": bot_id, "botToken": bot_token, "offset": offset, "limit": limit},
         transport=transport,
     )
 

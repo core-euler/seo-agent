@@ -27,11 +27,12 @@ def test_get_events_sends_params():
         )
 
     transport = httpx2.MockTransport(handler)
-    get_events(1529, "secret", limit=10, transport=transport)
+    get_events(1529, "secret", offset=5, limit=10, transport=transport)
 
     body = captured["body"]
     assert body["botId"] == 1529
     assert body["botToken"] == "secret"
+    assert body["offset"] == 5
     assert body["limit"] == 10
 
 
