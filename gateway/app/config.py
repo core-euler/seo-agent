@@ -16,6 +16,9 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     yandex_oauth_token: str = ""
     target_site: str = "neolombard.ru"
+    corridor_sigma: float = 2.0
+    min_volume: int = 30
+    comparison_window_days: int = 7
 
     model_config = SettingsConfigDict(
         env_file=Path(__file__).resolve().parents[2] / ".env",
