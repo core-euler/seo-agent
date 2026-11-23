@@ -1,4 +1,5 @@
 import re
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx2
 
@@ -8,6 +9,8 @@ NAME = re.compile(r"\bname\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.IGNOR
 CONTENT = re.compile(
     r"\bcontent\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.IGNORECASE | re.DOTALL
 )
+LINK = re.compile(r"<a\b[^>]*>", re.IGNORECASE)
+HREF = re.compile(r"\bhref\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.IGNORECASE)
 
 
 class ScanError(Exception):
@@ -55,3 +58,49 @@ def check_page(url: str, transport=None) -> dict:
         "title": _title(html),
         "description": _description(html),
     }
+
+
+def fetch_robots(url: str, transport=None) -> str | None:
+    """Возвращает текст robots.txt.
+
+    Отсутствие файла (404) — None, это не ошибка. Другой не-200 статус и
+    сетевой сбой — ScanError.
+    """
+    client = httpx2.Client(transport=transport) if transport else httpx2.Client()
+    try:
+        response = client.get(url)
+    except httpx2.HTTPError as exc:
+        raise ScanError(f"robots.txt недоступен: {exc}") from exc
+    if response.status_code == 404:
+        return None
+    if response.status_code != 200:
+        raise ScanError(f"robots.txt вернул статус {response.status_code}")
+    return response.text
+
+
+def extract_internal_links(html: str, base_url: str) -> list[str]:
+    """Возвращает уникальные ссылки на тот же домен, что base_url.
+
+    Относительные адреса склеиваются с base_url, фрагмент отбрасывается.
+    Якоря, почта, телефон и скриптовые ссылки пропускаются. Порядок первого
+    появления сохраняется.
+    """
+    base = urlsplit(base_url)
+    host = base.netloc.lower()
+    links = []
+    for tag in LINK.findall(html):
+        href = HREF.search(tag)
+        if not href:
+            continue
+        address = _first_group(href).strip()
+        if not address or address.lower().startswith(
+            ("#", "mailto:", "tel:", "javascript:")
+        ):
+            continue
+        parts = urlsplit(urljoin(base_url, address))
+        if parts.scheme not in ("http", "https") or parts.netloc.lower() != host:
+            continue
+        link = urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, ""))
+        if link not in links:
+            links.append(link)
+    return links

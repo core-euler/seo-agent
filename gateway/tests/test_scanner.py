@@ -1,7 +1,12 @@
 import httpx2
 import pytest
 
-from app.scanner import ScanError, check_page
+from app.scanner import (
+    ScanError,
+    check_page,
+    extract_internal_links,
+    fetch_robots,
+)
 
 PAGE = """<html><head>
 <title>Ломбард в Москве</title>
@@ -68,3 +73,52 @@ def test_check_page_raises_on_network_error():
     transport = httpx2.MockTransport(handler)
     with pytest.raises(ScanError):
         check_page("https://neolombard.ru/", transport=transport)
+
+
+def test_fetch_robots_returns_text():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        return httpx2.Response(200, text="User-agent: *\nDisallow: /admin/")
+
+    transport = httpx2.MockTransport(handler)
+    robots = fetch_robots("https://neolombard.ru/robots.txt", transport=transport)
+
+    assert captured["url"] == "https://neolombard.ru/robots.txt"
+    assert robots == "User-agent: *\nDisallow: /admin/"
+
+
+def test_fetch_robots_returns_none_when_missing():
+    def handler(request):
+        return httpx2.Response(404, text="не найдено")
+
+    transport = httpx2.MockTransport(handler)
+    assert fetch_robots("https://neolombard.ru/robots.txt", transport=transport) is None
+
+
+def test_fetch_robots_raises_on_server_error():
+    def handler(request):
+        return httpx2.Response(500, text="сбой")
+
+    transport = httpx2.MockTransport(handler)
+    with pytest.raises(ScanError):
+        fetch_robots("https://neolombard.ru/robots.txt", transport=transport)
+
+
+def test_extract_internal_links_filters_domains():
+    html = """
+    <a href="https://neolombard.ru/about/">О нас</a>
+    <a href="https://example.com/">Чужой сайт</a>
+    <a href="contacts/">Контакты</a>
+    <a href="/uslugi/">Услуги</a>
+    <a href="#top">Наверх</a>
+    <a href="mailto:info@neolombard.ru">Почта</a>
+    <a href="https://neolombard.ru/about/">О нас снова</a>
+    """
+
+    assert extract_internal_links(html, "https://neolombard.ru/blog/page.html") == [
+        "https://neolombard.ru/about/",
+        "https://neolombard.ru/blog/contacts/",
+        "https://neolombard.ru/uslugi/",
+    ]
