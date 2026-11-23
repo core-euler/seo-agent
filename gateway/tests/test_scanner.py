@@ -3,6 +3,7 @@ import pytest
 
 from app.scanner import (
     ScanError,
+    check_broken_links,
     check_page,
     extract_internal_links,
     fetch_robots,
@@ -122,3 +123,44 @@ def test_extract_internal_links_filters_domains():
         "https://neolombard.ru/blog/contacts/",
         "https://neolombard.ru/uslugi/",
     ]
+
+
+def test_check_broken_links_keeps_only_broken():
+    def handler(request):
+        if str(request.url).endswith("/missing"):
+            return httpx2.Response(404, text="нет страницы")
+        return httpx2.Response(200, text="<html></html>")
+
+    transport = httpx2.MockTransport(handler)
+    broken = check_broken_links(
+        ["https://neolombard.ru/", "https://neolombard.ru/missing"],
+        transport=transport,
+    )
+
+    assert broken == [{"url": "https://neolombard.ru/missing", "status": 404}]
+
+
+def test_check_broken_links_reports_network_error():
+    def handler(request):
+        if str(request.url).endswith("/down"):
+            raise httpx2.ConnectError("connection refused")
+        return httpx2.Response(200, text="<html></html>")
+
+    transport = httpx2.MockTransport(handler)
+    broken = check_broken_links(
+        ["https://neolombard.ru/down", "https://neolombard.ru/"],
+        transport=transport,
+    )
+
+    assert len(broken) == 1
+    assert broken[0]["url"] == "https://neolombard.ru/down"
+    assert "status" not in broken[0]
+    assert broken[0]["error"]
+
+
+def test_check_broken_links_empty_list():
+    def handler(request):
+        raise AssertionError("запросов быть не должно")
+
+    transport = httpx2.MockTransport(handler)
+    assert check_broken_links([], transport=transport) == []

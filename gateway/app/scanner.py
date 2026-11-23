@@ -104,3 +104,21 @@ def extract_internal_links(html: str, base_url: str) -> list[str]:
         if link not in links:
             links.append(link)
     return links
+
+
+def check_broken_links(urls: list[str], transport=None) -> list[dict]:
+    """Проверяет адреса и возвращает только битые в порядке исходного списка.
+
+    Битый — финальный код ответа от 400 или сетевой сбой. У битого по коду
+    есть status, у недоступного — error с причиной.
+    """
+    broken = []
+    for url in urls:
+        try:
+            page = check_page(url, transport=transport)
+        except ScanError as exc:
+            broken.append({"url": url, "error": str(exc)})
+            continue
+        if page["status"] >= 400:
+            broken.append({"url": url, "status": page["status"]})
+    return broken
