@@ -1,5 +1,6 @@
 .env
 AGENTS.md
+DECISIONS.md
 
 __pycache__/
 *.pyc
