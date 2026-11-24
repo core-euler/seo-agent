@@ -1,0 +1,59 @@
+from datetime import date, timedelta
+
+from app import metrika, periods, stats
+from app.controller import build_report_from_traffic
+from app.events import EventsError, active_events, load_events
+
+
+def _period_visits(rows: list[dict]) -> float:
+    return float(sum(int(row.get("visits") or 0) for row in rows))
+
+
+def build_live_report(
+    counter_id: int,
+    anchor: str,
+    events_path: str,
+    min_volume: int,
+    years: int = 3,
+    transport=None,
+) -> str:
+    """Собирает отчёт по живым данным Метрики и реестру событий.
+
+    Текущий период — семь дней по anchor включительно, базовый — семь дней
+    перед ним. История — та же неделя за прошлые годы. Реестр читается с
+    диска; если файла нет или он не разбирается, события считаются пустыми.
+    Сетевые ошибки Метрики не перехватываются.
+    """
+    anchor_date = date.fromisoformat(anchor)
+    current_start = (anchor_date - timedelta(days=6)).isoformat()
+    baseline_start = (anchor_date - timedelta(days=13)).isoformat()
+    baseline_end = (anchor_date - timedelta(days=7)).isoformat()
+
+    current = metrika.get_daily_traffic(
+        counter_id, current_start, anchor, transport=transport
+    )
+    baseline = metrika.get_daily_traffic(
+        counter_id, baseline_start, baseline_end, transport=transport
+    )
+
+    history_visits = []
+    for period in periods.same_week_previous_years(anchor, years):
+        rows = metrika.get_daily_traffic(
+            counter_id, period["date1"], period["date2"], transport=transport
+        )
+        history_visits.append(_period_visits(rows))
+
+    try:
+        events = active_events(load_events(events_path), anchor)
+    except EventsError:
+        events = []
+
+    return build_report_from_traffic(
+        period=f"{current_start} — {anchor}",
+        current_traffic=current,
+        baseline_traffic=baseline,
+        history_visits=history_visits,
+        active_events=events,
+        technical_errors=[],
+        min_volume=min_volume,
+    )
