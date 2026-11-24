@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     public_base_url: str = ""
     yandex_oauth_token: str = ""
     target_site: str = "neolombard.ru"
+    metrika_counter_id: int = 86162049
+    events_path: str = ""
     corridor_sigma: float = 2.0
     min_volume: int = 30
     comparison_window_days: int = 7

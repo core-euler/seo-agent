@@ -1,7 +1,9 @@
 import json
+from datetime import date, timedelta
 
 import httpx2
 
+from app.bot import handle_message
 from app.webhook import process_webhook
 
 
@@ -20,7 +22,42 @@ def test_process_webhook_replies():
     }
     assert process_webhook(payload, 39, "client1", transport=transport) is True
     assert sent["body"]["DIALOG_ID"] == "27"
-    assert sent["body"]["MESSAGE"] != ""
+    assert sent["body"]["MESSAGE"] == handle_message("справка")
+
+
+def test_process_webhook_builds_live_report():
+    sent = {}
+
+    def handler(request):
+        if "api-metrika.yandex.net" in str(request.url):
+            params = dict(request.url.params)
+            return httpx2.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "dimensions": [{"name": params["date1"]}],
+                            "metrics": [10.0, 8.0],
+                        }
+                    ]
+                },
+            )
+        sent["body"] = json.loads(request.content)
+        return httpx2.Response(200, json={"result": 1})
+
+    transport = httpx2.MockTransport(handler)
+    payload = {
+        "event": "ONIMBOTMESSAGEADD",
+        "data": {"PARAMS": {"MESSAGE": "отчёт", "DIALOG_ID": "27"}},
+    }
+
+    assert process_webhook(payload, 39, "client1", transport=transport) is True
+
+    today = date.today()
+    week_ago = today - timedelta(days=6)
+    message = sent["body"]["MESSAGE"]
+    assert "Отчёт за" in message
+    assert f"{week_ago.isoformat()} — {today.isoformat()}" in message
 
 
 def test_process_webhook_ignores_non_message():

@@ -17,12 +17,12 @@ def test_unknown_command():
     assert "отчёт" in response
 
 
-def test_webhook_event_replies():
+def test_webhook_event_returns_raw_text():
     payload = {
         "event": "ONIMBOTMESSAGEADD",
         "data": {"PARAMS": {"MESSAGE": "справка", "DIALOG_ID": "27"}},
     }
-    assert handle_webhook_event(payload) == ("27", handle_message("справка"))
+    assert handle_webhook_event(payload) == ("27", "справка")
 
 
 def test_webhook_event_ignores_other():
