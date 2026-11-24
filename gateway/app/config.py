@@ -19,6 +19,7 @@ class Settings(BaseSettings):
     metrika_counter_id: int = 86162049
     events_path: str = ""
     sitemap_url: str = "https://neolombard.ru/sitemap.xml"
+    webmaster_host_id: str = "https:neolombard.ru:443"
     corridor_sigma: float = 2.0
     min_volume: int = 30
     comparison_window_days: int = 7

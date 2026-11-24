@@ -14,24 +14,27 @@ def run_report(
     std: float,
     min_volume: int,
     technical_errors: list[str],
+    webmaster: dict | None = None,
 ) -> str:
     """Собирает один прогон: сравнение периодов, вердикт, текст отчёта.
 
-    Вердикт выносится по визитам текущего периода. Возвращает готовый текст
-    для чата.
+    Вердикт выносится по визитам текущего периода. Данные Вебмастера
+    попадают в отчёт, только если переданы. Возвращает готовый текст для
+    чата.
     """
     delta = compare_periods(current_traffic, baseline_traffic)
     verdict = classify_deviation(
         delta["current_visits"], median, std, active_events, min_volume
     )
-    return format_report(
-        {
-            "period": period,
-            "delta": delta,
-            "verdicts": [verdict],
-            "technical_errors": technical_errors,
-        }
-    )
+    data = {
+        "period": period,
+        "delta": delta,
+        "verdicts": [verdict],
+        "technical_errors": technical_errors,
+    }
+    if webmaster is not None:
+        data["webmaster"] = webmaster
+    return format_report(data)
 
 
 def build_report_from_traffic(
@@ -42,6 +45,7 @@ def build_report_from_traffic(
     active_events: list[dict],
     technical_errors: list[str],
     min_volume: int,
+    webmaster: dict | None = None,
 ) -> str:
     """Собирает отчёт, вычисляя норму из истории визитов.
 
@@ -58,4 +62,5 @@ def build_report_from_traffic(
         std=std_dev(history_visits),
         min_volume=min_volume,
         technical_errors=technical_errors,
+        webmaster=webmaster,
     )

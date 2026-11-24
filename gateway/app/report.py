@@ -6,9 +6,26 @@ def _items(lines: list[str]) -> str:
     return "\n".join(f"- {line}" for line in lines) if lines else "нет"
 
 
+def _indexing(webmaster: dict) -> list[str]:
+    problems = webmaster.get("site_problems") or {}
+    if problems:
+        listed = ", ".join(f"{key} {value}" for key, value in problems.items())
+    else:
+        listed = "нет"
+    return [
+        "Индексация: ИКС {}, страниц в поиске {}, исключено {}".format(
+            webmaster.get("sqi"),
+            webmaster.get("searchable_pages_count"),
+            webmaster.get("excluded_pages_count"),
+        ),
+        f"Проблемы площадки: {listed}",
+    ]
+
+
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
-    технические ошибки. Пустые разделы помечаются словом «нет».
+    технические ошибки. Пустые разделы помечаются словом «нет». Раздел
+    индексации выводится, если переданы данные Вебмастера.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
@@ -27,13 +44,18 @@ def format_report(data: dict) -> str:
         for item in data["verdicts"]
         if item["verdict"] == "expected"
     ]
-    return "\n".join(
+    lines = [
+        f"Отчёт за {data['period']}",
+        "",
+        "Сводка трафика: визитов {}, было {}, изменение {}".format(
+            delta["current_visits"], delta["baseline_visits"], change
+        ),
+    ]
+    webmaster = data.get("webmaster")
+    if webmaster is not None:
+        lines.extend(_indexing(webmaster))
+    lines.extend(
         [
-            f"Отчёт за {data['period']}",
-            "",
-            "Сводка трафика: визитов {}, было {}, изменение {}".format(
-                delta["current_visits"], delta["baseline_visits"], change
-            ),
             "Аномалии:",
             _items(anomalies),
             "Ожидаемые:",
@@ -43,3 +65,4 @@ def format_report(data: dict) -> str:
             _items(data["technical_errors"]),
         ]
     )
+    return "\n".join(lines)

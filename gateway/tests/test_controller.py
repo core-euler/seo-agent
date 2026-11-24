@@ -78,3 +78,37 @@ def test_build_report_from_traffic_empty_history():
 
     assert "2026-11-16 — 2026-11-22" in text
     assert "Сводка трафика" in text
+
+
+def test_build_report_from_traffic_with_webmaster():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+        webmaster={
+            "sqi": 500,
+            "searchable_pages_count": 5932,
+            "excluded_pages_count": 1716,
+            "site_problems": {},
+        },
+    )
+
+    assert "ИКС 500" in text
+
+
+def test_build_report_from_traffic_without_webmaster():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+    )
+
+    assert "Индексация" not in text

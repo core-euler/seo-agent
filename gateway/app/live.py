@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from app import metrika, periods, stats
+from app import metrika, periods, stats, webmaster
 from app.controller import build_report_from_traffic
 from app.events import EventsError, active_events, load_events
 from app.scanner import scan_site
@@ -15,17 +15,18 @@ def build_live_report(
     anchor: str,
     events_path: str,
     sitemap_url: str,
+    host_id: str,
     min_volume: int,
     years: int = 3,
     transport=None,
 ) -> str:
-    """Собирает отчёт по живым данным Метрики и реестру событий.
+    """Собирает отчёт по живым данным Метрики и Вебмастера.
 
     Текущий период — семь дней по anchor включительно, базовый — семь дней
     перед ним. История — та же неделя за прошлые годы. Реестр читается с
     диска; если файла нет или он не разбирается, события считаются пустыми.
     Технические ошибки берутся из обхода страниц sitemap. Сетевые ошибки
-    Метрики не перехватываются.
+    Метрики и Вебмастера не перехватываются.
     """
     anchor_date = date.fromisoformat(anchor)
     current_start = (anchor_date - timedelta(days=6)).isoformat()
@@ -51,6 +52,9 @@ def build_live_report(
     except EventsError:
         events = []
 
+    user_id = webmaster.get_user_id(transport=transport)
+    indexing = webmaster.get_host_summary(user_id, host_id, transport=transport)
+
     return build_report_from_traffic(
         period=f"{current_start} — {anchor}",
         current_traffic=current,
@@ -59,4 +63,5 @@ def build_live_report(
         active_events=events,
         technical_errors=scan_site(sitemap_url, transport=transport),
         min_volume=min_volume,
+        webmaster=indexing,
     )

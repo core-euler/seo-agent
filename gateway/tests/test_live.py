@@ -6,6 +6,7 @@ from app.live import build_live_report
 
 ANCHOR = "2026-11-17"
 SITEMAP_URL = "https://neolombard.ru/sitemap.xml"
+HOST_ID = "https:neolombard.ru:443"
 SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://neolombard.ru/</loc></url>
@@ -21,6 +22,18 @@ def _make_handler(calls):
         url = str(request.url)
         if "sitemap.xml" in url:
             return httpx2.Response(200, text=SITEMAP)
+        if "api.webmaster.yandex.net" in url:
+            if "summary" in url:
+                return httpx2.Response(
+                    200,
+                    json={
+                        "sqi": 500,
+                        "searchable_pages_count": 5932,
+                        "excluded_pages_count": 1716,
+                        "site_problems": {},
+                    },
+                )
+            return httpx2.Response(200, json={"user_id": 1986275896})
         if "api-metrika.yandex.net" in url:
             params = dict(request.url.params)
             calls.append(params)
@@ -53,6 +66,7 @@ def test_build_live_report_builds_text():
         anchor=ANCHOR,
         events_path="/nonexistent/events.json",
         sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
         min_volume=30,
         transport=transport,
     )
@@ -60,6 +74,7 @@ def test_build_live_report_builds_text():
     assert "2026-11-11 — 2026-11-17" in text
     assert "визитов 50, было 100" in text
     assert "Ожидаемые:\nнет" in text
+    assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
 
 
 def test_build_live_report_includes_scan_errors():
@@ -71,6 +86,7 @@ def test_build_live_report_includes_scan_errors():
         anchor=ANCHOR,
         events_path="/nonexistent/events.json",
         sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
         min_volume=30,
         transport=transport,
     )
@@ -89,6 +105,7 @@ def test_build_live_report_requests_history_years():
         anchor=ANCHOR,
         events_path="/nonexistent/events.json",
         sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
         min_volume=30,
         transport=transport,
     )

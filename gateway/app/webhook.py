@@ -23,6 +23,7 @@ def process_webhook(payload: dict, bot_id: int, client_id: str, transport=None) 
             date.today().isoformat(),
             settings.events_path,
             settings.sitemap_url,
+            settings.webmaster_host_id,
             settings.min_volume,
             transport=transport,
         )

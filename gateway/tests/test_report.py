@@ -78,3 +78,52 @@ def test_format_report_without_change():
 
     assert "изменение не применимо" in report
     assert "0%" not in report
+
+
+def test_format_report_with_webmaster():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "webmaster": {
+            "sqi": 500,
+            "searchable_pages_count": 5932,
+            "excluded_pages_count": 1716,
+            "site_problems": {},
+        },
+    }
+
+    report = format_report(data)
+
+    assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in report
+    assert "Проблемы площадки: нет" in report
+    assert report.index("Индексация:") > report.index("Сводка трафика:")
+
+
+def test_format_report_with_site_problems():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "webmaster": {
+            "sqi": 500,
+            "searchable_pages_count": 5932,
+            "excluded_pages_count": 1716,
+            "site_problems": {"critical": 2, "fatal": 1},
+        },
+    }
+
+    assert "Проблемы площадки: critical 2, fatal 1" in format_report(data)
+
+
+def test_format_report_without_webmaster():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+    }
+
+    assert "Индексация" not in format_report(data)

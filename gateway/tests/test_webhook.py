@@ -39,6 +39,18 @@ def test_process_webhook_builds_live_report():
                     "</urlset>"
                 ),
             )
+        if "api.webmaster.yandex.net" in url:
+            if "summary" in url:
+                return httpx2.Response(
+                    200,
+                    json={
+                        "sqi": 500,
+                        "searchable_pages_count": 5932,
+                        "excluded_pages_count": 1716,
+                        "site_problems": {},
+                    },
+                )
+            return httpx2.Response(200, json={"user_id": 1986275896})
         if "api-metrika.yandex.net" in url:
             params = dict(request.url.params)
             return httpx2.Response(
