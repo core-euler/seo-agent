@@ -1,4 +1,4 @@
-from app.controller import run_report
+from app.controller import build_report_from_traffic, run_report
 
 
 def test_run_report_anomaly():
@@ -48,3 +48,33 @@ def test_run_report_zero_baseline():
     )
 
     assert "изменение не применимо" in text
+
+
+def test_build_report_from_traffic():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+    )
+
+    assert "2026-11-16 — 2026-11-22" in text
+    assert "визитов 120, было 100" in text
+
+
+def test_build_report_from_traffic_empty_history():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 50, "users": 40}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 40, "users": 30}],
+        history_visits=[],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+    )
+
+    assert "2026-11-16 — 2026-11-22" in text
+    assert "Сводка трафика" in text
