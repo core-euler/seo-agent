@@ -29,7 +29,17 @@ def test_process_webhook_builds_live_report():
     sent = {}
 
     def handler(request):
-        if "api-metrika.yandex.net" in str(request.url):
+        url = str(request.url)
+        if "sitemap.xml" in url:
+            return httpx2.Response(
+                200,
+                text=(
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    "</urlset>"
+                ),
+            )
+        if "api-metrika.yandex.net" in url:
             params = dict(request.url.params)
             return httpx2.Response(
                 200,

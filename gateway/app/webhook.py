@@ -22,6 +22,7 @@ def process_webhook(payload: dict, bot_id: int, client_id: str, transport=None) 
             settings.metrika_counter_id,
             date.today().isoformat(),
             settings.events_path,
+            settings.sitemap_url,
             settings.min_volume,
             transport=transport,
         )

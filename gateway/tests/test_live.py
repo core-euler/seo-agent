@@ -5,28 +5,41 @@ import httpx2
 from app.live import build_live_report
 
 ANCHOR = "2026-11-17"
+SITEMAP_URL = "https://neolombard.ru/sitemap.xml"
+SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://neolombard.ru/</loc></url>
+  <url><loc>https://neolombard.ru/missing</loc></url>
+</urlset>
+"""
+PAGE = """<html><head><title>Ломбард</title>
+<meta name="description" content="Займы под залог."></head></html>"""
 
 
 def _make_handler(calls):
     def handler(request):
-        params = dict(request.url.params)
-        calls.append(params)
-        date1 = params["date1"]
-        if date1 == "2026-11-11":
-            visits = 50
-        else:
-            visits = 100
-        return httpx2.Response(
-            200,
-            json={
-                "data": [
-                    {
-                        "dimensions": [{"name": date1}],
-                        "metrics": [float(visits), float(visits - 10)],
-                    }
-                ]
-            },
-        )
+        url = str(request.url)
+        if "sitemap.xml" in url:
+            return httpx2.Response(200, text=SITEMAP)
+        if "api-metrika.yandex.net" in url:
+            params = dict(request.url.params)
+            calls.append(params)
+            date1 = params["date1"]
+            visits = 50 if date1 == "2026-11-11" else 100
+            return httpx2.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "dimensions": [{"name": date1}],
+                            "metrics": [float(visits), float(visits - 10)],
+                        }
+                    ]
+                },
+            )
+        if url.endswith("/missing"):
+            return httpx2.Response(404, text="нет страницы")
+        return httpx2.Response(200, text=PAGE)
 
     return handler
 
@@ -39,6 +52,7 @@ def test_build_live_report_builds_text():
         counter_id=86162049,
         anchor=ANCHOR,
         events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
         min_volume=30,
         transport=transport,
     )
@@ -46,6 +60,24 @@ def test_build_live_report_builds_text():
     assert "2026-11-11 — 2026-11-17" in text
     assert "визитов 50, было 100" in text
     assert "Ожидаемые:\nнет" in text
+
+
+def test_build_live_report_includes_scan_errors():
+    calls = []
+    transport = httpx2.MockTransport(_make_handler(calls))
+
+    text = build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert "Технические ошибки:" in text
+    assert "- страница https://neolombard.ru/missing: код 404" in text
+    assert "нет title" not in text
 
 
 def test_build_live_report_requests_history_years():
@@ -56,6 +88,7 @@ def test_build_live_report_requests_history_years():
         counter_id=86162049,
         anchor=ANCHOR,
         events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
         min_volume=30,
         transport=transport,
     )

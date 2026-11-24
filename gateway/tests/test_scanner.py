@@ -7,6 +7,7 @@ from app.scanner import (
     check_page,
     extract_internal_links,
     fetch_robots,
+    scan_site,
 )
 
 PAGE = """<html><head>
@@ -164,3 +165,74 @@ def test_check_broken_links_empty_list():
 
     transport = httpx2.MockTransport(handler)
     assert check_broken_links([], transport=transport) == []
+
+
+SCAN_SITEMAP = """<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://neolombard.ru/missing</loc></url>
+  <url><loc>https://neolombard.ru/notitle</loc></url>
+  <url><loc>https://neolombard.ru/ok</loc></url>
+</urlset>
+"""
+
+GOOD_PAGE = """<html><head><title>Ломбард</title>
+<meta name="description" content="Займы под залог."></head></html>"""
+
+NO_TITLE_PAGE = """<html><head>
+<meta name="description" content="Займы под залог."></head></html>"""
+
+
+def test_scan_site_collects_errors():
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=SCAN_SITEMAP)
+        if url.endswith("/missing"):
+            return httpx2.Response(404, text="нет страницы")
+        if url.endswith("/notitle"):
+            return httpx2.Response(200, text=NO_TITLE_PAGE)
+        return httpx2.Response(200, text=GOOD_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
+
+    assert errors == [
+        "страница https://neolombard.ru/missing: код 404",
+        "страница https://neolombard.ru/notitle: нет title",
+    ]
+
+
+def test_scan_site_healthy_pages_have_no_errors():
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(
+                200,
+                text=(
+                    '<?xml version="1.0" encoding="UTF-8"?>'
+                    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+                    "<url><loc>https://neolombard.ru/ok</loc></url>"
+                    "</urlset>"
+                ),
+            )
+        return httpx2.Response(200, text=GOOD_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    assert scan_site("https://neolombard.ru/sitemap.xml", transport=transport) == []
+
+
+def test_scan_site_limit_cuts_pages():
+    requested = []
+
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=SCAN_SITEMAP)
+        requested.append(url)
+        return httpx2.Response(404, text="нет страницы")
+
+    transport = httpx2.MockTransport(handler)
+    errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport, limit=1)
+
+    assert requested == ["https://neolombard.ru/missing"]
+    assert errors == ["страница https://neolombard.ru/missing: код 404"]

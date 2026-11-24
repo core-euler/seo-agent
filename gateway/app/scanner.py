@@ -3,6 +3,8 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx2
 
+from app.sitemap import fetch_sitemap
+
 TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 META = re.compile(r"<meta\b[^>]*>", re.IGNORECASE)
 NAME = re.compile(r"\bname\s*=\s*(?:\"([^\"]*)\"|'([^']*)'|([^\s>]+))", re.IGNORECASE)
@@ -122,3 +124,24 @@ def check_broken_links(urls: list[str], transport=None) -> list[dict]:
         if page["status"] >= 400:
             broken.append({"url": url, "status": page["status"]})
     return broken
+
+
+def scan_site(sitemap_url: str, transport=None, limit: int = 50) -> list[str]:
+    """Обходит страницы из sitemap и возвращает найденные ошибки.
+
+    Проверяются первые limit адресов. Ошибка — код ответа от 400, пустой
+    title или пустое description. У страницы с ошибочным кодом meta не
+    проверяется. Порядок ошибок — порядок обхода.
+    """
+    urls = fetch_sitemap(sitemap_url, transport=transport)[:limit]
+    errors = []
+    for url in urls:
+        page = check_page(url, transport=transport)
+        if page["status"] >= 400:
+            errors.append(f"страница {url}: код {page['status']}")
+            continue
+        if not page["title"]:
+            errors.append(f"страница {url}: нет title")
+        if not page["description"]:
+            errors.append(f"страница {url}: нет description")
+    return errors
