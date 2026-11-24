@@ -59,3 +59,38 @@ def get_daily_traffic(
             }
         )
     return rows
+
+
+def get_top_pages(
+    counter_id: int,
+    date1: str,
+    date2: str,
+    limit: int = 10,
+    transport=None,
+) -> list[dict]:
+    """Возвращает самые просматриваемые страницы за период.
+
+    Сортировка по просмотрам от большего к меньшему. Число приводится к
+    целому, порядок ответа сохраняется.
+    """
+    params = {
+        "ids": counter_id,
+        "metrics": "ym:pv:pageviews",
+        "dimensions": "ym:pv:URL",
+        "date1": date1,
+        "date2": date2,
+        "limit": limit,
+        "sort": "-ym:pv:pageviews",
+    }
+    data = _get("/stat/v1/data", params, transport)
+    rows = []
+    for item in data.get("data", []):
+        dimensions = item.get("dimensions") or []
+        metrics = item.get("metrics") or []
+        rows.append(
+            {
+                "url": dimensions[0].get("name") if dimensions else "",
+                "pageviews": int(metrics[0]),
+            }
+        )
+    return rows

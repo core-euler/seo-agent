@@ -127,3 +127,64 @@ def test_format_report_without_webmaster():
     }
 
     assert "Индексация" not in format_report(data)
+
+
+def test_format_report_with_top_pages():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "top_pages": [
+            {"url": "https://neolombard.ru/catalog/", "pageviews": 443},
+            {"url": "https://neolombard.ru/", "pageviews": 210},
+        ],
+    }
+
+    report = format_report(data)
+
+    assert "Топ страниц:\nhttps://neolombard.ru/catalog/ — 443\nhttps://neolombard.ru/ — 210" in report
+    assert report.index("Топ страниц:") > report.index("Сводка трафика:")
+
+
+def test_format_report_top_pages_after_indexing():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "webmaster": {
+            "sqi": 500,
+            "searchable_pages_count": 5932,
+            "excluded_pages_count": 1716,
+            "site_problems": {},
+        },
+        "top_pages": [{"url": "https://neolombard.ru/", "pageviews": 210}],
+    }
+
+    report = format_report(data)
+
+    assert report.index("Топ страниц:") > report.index("Индексация:")
+
+
+def test_format_report_top_pages_empty():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "top_pages": [],
+    }
+
+    assert "Топ страниц:\nнет" in format_report(data)
+
+
+def test_format_report_without_top_pages():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+    }
+
+    assert "Топ страниц" not in format_report(data)

@@ -2,7 +2,7 @@ import pytest
 import httpx2
 
 from app.config import settings
-from app.metrika import MetrikaError, get_daily_traffic, list_counters
+from app.metrika import MetrikaError, get_daily_traffic, get_top_pages, list_counters
 
 
 @pytest.fixture(autouse=True)
@@ -88,3 +88,40 @@ def test_get_daily_traffic_raises_on_network_error():
     transport = httpx2.MockTransport(handler)
     with pytest.raises(MetrikaError):
         get_daily_traffic(86162049, "2026-11-17", "2026-11-17", transport=transport)
+
+
+def test_get_top_pages_requests_and_parses():
+    captured = {}
+
+    def handler(request):
+        captured["path"] = request.url.path
+        captured["params"] = dict(request.url.params)
+        return httpx2.Response(
+            200,
+            json={
+                "data": [
+                    {
+                        "dimensions": [
+                            {
+                                "name": "https://neolombard.ru/catalog/",
+                                "favicon": "https://neolombard.ru/favicon.ico",
+                            }
+                        ],
+                        "metrics": [443.0],
+                    }
+                ]
+            },
+        )
+
+    transport = httpx2.MockTransport(handler)
+    rows = get_top_pages(86162049, "2026-11-11", "2026-11-17", transport=transport)
+
+    assert captured["path"] == "/stat/v1/data"
+    assert captured["params"]["ids"] == "86162049"
+    assert captured["params"]["metrics"] == "ym:pv:pageviews"
+    assert captured["params"]["dimensions"] == "ym:pv:URL"
+    assert captured["params"]["date1"] == "2026-11-11"
+    assert captured["params"]["date2"] == "2026-11-17"
+    assert captured["params"]["limit"] == "10"
+    assert captured["params"]["sort"] == "-ym:pv:pageviews"
+    assert rows == [{"url": "https://neolombard.ru/catalog/", "pageviews": 443}]

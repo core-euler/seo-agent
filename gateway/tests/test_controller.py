@@ -112,3 +112,33 @@ def test_build_report_from_traffic_without_webmaster():
     )
 
     assert "Индексация" not in text
+
+
+def test_build_report_from_traffic_with_top_pages():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+        top_pages=[{"url": "https://neolombard.ru/catalog/", "pageviews": 443}],
+    )
+
+    assert "Топ страниц:" in text
+    assert "https://neolombard.ru/catalog/ — 443" in text
+
+
+def test_build_report_from_traffic_without_top_pages():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+    )
+
+    assert "Топ страниц" not in text

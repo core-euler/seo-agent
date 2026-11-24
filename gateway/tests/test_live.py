@@ -37,6 +37,20 @@ def _make_handler(calls):
         if "api-metrika.yandex.net" in url:
             params = dict(request.url.params)
             calls.append(params)
+            if params.get("dimensions") == "ym:pv:URL":
+                return httpx2.Response(
+                    200,
+                    json={
+                        "data": [
+                            {
+                                "dimensions": [
+                                    {"name": "https://neolombard.ru/catalog/"}
+                                ],
+                                "metrics": [443.0],
+                            }
+                        ]
+                    },
+                )
             date1 = params["date1"]
             visits = 50 if date1 == "2026-11-11" else 100
             return httpx2.Response(
@@ -75,6 +89,7 @@ def test_build_live_report_builds_text():
     assert "визитов 50, было 100" in text
     assert "Ожидаемые:\nнет" in text
     assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
+    assert "https://neolombard.ru/catalog/ — 443" in text
 
 
 def test_build_live_report_includes_scan_errors():
@@ -111,12 +126,13 @@ def test_build_live_report_requests_history_years():
     )
 
     anchor_date = date.fromisoformat(ANCHOR)
-    assert calls[0]["date1"] == "2026-11-11"
-    assert calls[0]["date2"] == ANCHOR
-    assert calls[1]["date1"] == "2026-11-04"
-    assert calls[1]["date2"] == "2026-11-10"
+    traffic = [call for call in calls if call.get("dimensions") != "ym:pv:URL"]
+    assert traffic[0]["date1"] == "2026-11-11"
+    assert traffic[0]["date2"] == ANCHOR
+    assert traffic[1]["date1"] == "2026-11-04"
+    assert traffic[1]["date2"] == "2026-11-10"
 
-    history = calls[2:]
+    history = traffic[2:]
     assert len(history) == 3
     assert [date.fromisoformat(call["date1"]).year for call in history] == [
         anchor_date.year - 1,

@@ -24,8 +24,8 @@ def _indexing(webmaster: dict) -> list[str]:
 
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
-    технические ошибки. Пустые разделы помечаются словом «нет». Раздел
-    индексации выводится, если переданы данные Вебмастера.
+    технические ошибки. Пустые разделы помечаются словом «нет». Разделы
+    индексации и топа страниц выводятся, если переданы их данные.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
@@ -54,6 +54,15 @@ def format_report(data: dict) -> str:
     webmaster = data.get("webmaster")
     if webmaster is not None:
         lines.extend(_indexing(webmaster))
+    top_pages = data.get("top_pages")
+    if top_pages is not None:
+        lines.append("Топ страниц:")
+        if top_pages:
+            lines.extend(
+                f"{item['url']} — {item['pageviews']}" for item in top_pages
+            )
+        else:
+            lines.append("нет")
     lines.extend(
         [
             "Аномалии:",

@@ -36,6 +36,9 @@ def build_live_report(
     current = metrika.get_daily_traffic(
         counter_id, current_start, anchor, transport=transport
     )
+    top_pages = metrika.get_top_pages(
+        counter_id, current_start, anchor, transport=transport
+    )
     baseline = metrika.get_daily_traffic(
         counter_id, baseline_start, baseline_end, transport=transport
     )
@@ -64,4 +67,5 @@ def build_live_report(
         technical_errors=scan_site(sitemap_url, transport=transport),
         min_volume=min_volume,
         webmaster=indexing,
+        top_pages=top_pages,
     )
