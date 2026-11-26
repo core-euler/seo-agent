@@ -188,3 +188,36 @@ def test_format_report_without_top_pages():
     }
 
     assert "Топ страниц" not in format_report(data)
+
+
+def test_format_report_with_query_verdict():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "query_verdict": {
+            "shows": 840,
+            "verdict": "anomaly",
+            "reason": "вне коридора без объяснения",
+        },
+    }
+
+    report = format_report(data)
+
+    assert (
+        "Поисковая видимость: показов 840, anomaly — вне коридора без объяснения"
+        in report
+    )
+    assert report.index("Поисковая видимость:") > report.index("Сводка трафика:")
+
+
+def test_format_report_without_query_verdict():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+    }
+
+    assert "Поисковая видимость" not in format_report(data)

@@ -25,7 +25,8 @@ def _indexing(webmaster: dict) -> list[str]:
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
     технические ошибки. Пустые разделы помечаются словом «нет». Разделы
-    индексации и топа страниц выводятся, если переданы их данные.
+    индексации, топа страниц и поисковой видимости выводятся, если переданы
+    их данные.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
@@ -51,6 +52,15 @@ def format_report(data: dict) -> str:
             delta["current_visits"], delta["baseline_visits"], change
         ),
     ]
+    query_verdict = data.get("query_verdict")
+    if query_verdict is not None:
+        lines.append(
+            "Поисковая видимость: показов {}, {} — {}".format(
+                query_verdict["shows"],
+                query_verdict["verdict"],
+                query_verdict["reason"],
+            )
+        )
     webmaster = data.get("webmaster")
     if webmaster is not None:
         lines.extend(_indexing(webmaster))

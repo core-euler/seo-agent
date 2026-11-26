@@ -33,6 +33,28 @@ def _make_handler(calls):
                         "site_problems": {},
                     },
                 )
+            if "all/history" in url:
+                date_from = request.url.params["date_from"]
+                shows = 840.0 if date_from == "2026-11-11" else 800.0
+                return httpx2.Response(
+                    200,
+                    json={
+                        "indicators": {
+                            "TOTAL_SHOWS": [
+                                {
+                                    "date": f"{date_from}T00:00:00.000+03:00",
+                                    "value": shows,
+                                }
+                            ],
+                            "TOTAL_CLICKS": [
+                                {
+                                    "date": f"{date_from}T00:00:00.000+03:00",
+                                    "value": 120.0,
+                                }
+                            ],
+                        }
+                    },
+                )
             return httpx2.Response(200, json={"user_id": 1986275896})
         if "api-metrika.yandex.net" in url:
             params = dict(request.url.params)
@@ -90,6 +112,7 @@ def test_build_live_report_builds_text():
     assert "Ожидаемые:\nнет" in text
     assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
     assert "https://neolombard.ru/catalog/ — 443" in text
+    assert "Поисковая видимость: показов 840, anomaly — вне коридора без объяснения" in text
 
 
 def test_build_live_report_includes_scan_errors():
