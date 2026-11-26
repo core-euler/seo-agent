@@ -256,7 +256,7 @@ PAGE_DECLINE_LINE = (
 )
 
 
-def test_format_report_with_page_verdicts():
+def test_format_report_page_anomaly_once_in_anomalies():
     data = {
         "period": "2026-11-16 — 2026-11-22",
         "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
@@ -268,11 +268,12 @@ def test_format_report_with_page_verdicts():
 
     report = format_report(data)
 
-    assert f"Просадки по страницам:\n{PAGE_DECLINE_LINE}" in report
-    assert report.index("Просадки по страницам:") > report.index("Топ страниц:")
+    assert report.count(PAGE_DECLINE_LINE) == 1
+    assert f"Аномалии:\n- {PAGE_DECLINE_LINE}" in report
+    assert "Просадки по страницам" not in report
 
 
-def test_format_report_page_anomaly_in_anomalies():
+def test_format_report_page_anomaly_after_traffic_anomaly():
     data = {
         "period": "2026-11-16 — 2026-11-22",
         "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
@@ -285,12 +286,11 @@ def test_format_report_page_anomaly_in_anomalies():
 
     report = format_report(data)
 
-    assert "Аномалии:\n" in report
-    assert "- отклонение от обычного уровня" in report
+    assert "Аномалии:\n- отклонение от обычного уровня\n" in report
     assert f"- {PAGE_DECLINE_LINE}" in report
 
 
-def test_format_report_page_expected_in_expected():
+def test_format_report_page_expected_once_in_expected():
     page = {
         "url": "https://neolombard.ru/uslugi/",
         "pageviews": 90,
@@ -299,6 +299,10 @@ def test_format_report_page_expected_in_expected():
         "verdict": "expected",
         "reason": "совпадает с событием",
     }
+    line = (
+        "https://neolombard.ru/uslugi/ — просмотров 90, медиана 100, "
+        "изменение -10.0%, ожидаемо — совпадает с событием"
+    )
     data = {
         "period": "2026-11-16 — 2026-11-22",
         "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
@@ -309,10 +313,8 @@ def test_format_report_page_expected_in_expected():
 
     report = format_report(data)
 
-    assert (
-        "- https://neolombard.ru/uslugi/ — просмотров 90, медиана 100, "
-        "изменение -10.0%, ожидаемо — совпадает с событием" in report
-    )
+    assert report.count(line) == 1
+    assert f"Ожидаемые:\n- {line}" in report
 
 
 def test_format_report_page_change_not_applicable():
@@ -344,8 +346,11 @@ def test_format_report_page_verdicts_empty():
         "page_verdicts": [],
     }
 
-    assert "Просадки по страницам:\nнет" in format_report(data)
-    assert "Аномалии:\nнет" in format_report(data)
+    report = format_report(data)
+
+    assert "Аномалии:\nнет" in report
+    assert "Ожидаемые:\nнет" in report
+    assert "Просадки по страницам" not in report
 
 
 def test_format_report_without_page_verdicts():

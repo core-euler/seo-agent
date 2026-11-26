@@ -60,9 +60,9 @@ def _page_line(item: dict) -> str:
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
     технические ошибки. Вердикты и причины выводятся по-русски. Пустые
-    разделы помечаются словом «нет». Разделы индексации, топа страниц,
-    поисковой видимости и просадок по страницам выводятся, если переданы их
-    данные; просадки по страницам дублируются в аномалиях и ожидаемых.
+    разделы помечаются словом «нет». Разделы индексации, топа страниц и
+    поисковой видимости выводятся, если переданы их данные; просадки по
+    страницам попадают в аномалии и ожидаемые.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
@@ -114,12 +114,6 @@ def format_report(data: dict) -> str:
             lines.extend(
                 f"{item['url']} — {item['pageviews']}" for item in top_pages
             )
-        else:
-            lines.append("нет")
-    if data.get("page_verdicts") is not None:
-        lines.append("Просадки по страницам:")
-        if page_verdicts:
-            lines.extend(_page_line(item) for item in page_verdicts)
         else:
             lines.append("нет")
     lines.extend(

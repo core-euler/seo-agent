@@ -117,7 +117,6 @@ def test_build_live_report_builds_text():
     assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
     assert "https://neolombard.ru/catalog/ — 443" in text
     assert "Поисковая видимость: показов 840, аномалия — отклонение от обычного уровня" in text
-    assert "Просадки по страницам:\nнет" in text
 
 
 def test_build_live_report_page_decline():
@@ -136,11 +135,12 @@ def test_build_live_report_page_decline():
         transport=transport,
     )
 
-    assert (
-        "Просадки по страницам:\n"
+    line = (
         "https://neolombard.ru/catalog/ — просмотров 100, медиана 443, "
         "изменение -77.4%, аномалия — отклонение от обычного уровня"
-    ) in text
+    )
+    assert f"- {line}" in text
+    assert "Просадки по страницам" not in text
 
 
 def test_build_live_report_page_verdict_details(monkeypatch):
