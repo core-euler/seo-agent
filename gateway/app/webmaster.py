@@ -85,3 +85,37 @@ def get_popular_queries(
             }
         )
     return rows
+
+
+def get_query_history(
+    user_id: int, host_id: str, date_from: str, date_to: str, transport=None
+) -> dict:
+    """Возвращает дневную историю показов и кликов по запросам.
+
+    Значения приходят по двум показателям. Дата обрезается до дня, число
+    приводится к целому. Показателя нет в ответе — соответствующий список
+    пустой.
+    """
+    params = [
+        ("query_indicator", "TOTAL_SHOWS"),
+        ("query_indicator", "TOTAL_CLICKS"),
+        ("date_from", date_from),
+        ("date_to", date_to),
+    ]
+    data = _get(
+        f"/user/{user_id}/hosts/{host_id}/search-queries/all/history",
+        params,
+        transport,
+    )
+    indicators = data.get("indicators") or {}
+    return {
+        "shows": _daily_values(indicators.get("TOTAL_SHOWS")),
+        "clicks": _daily_values(indicators.get("TOTAL_CLICKS")),
+    }
+
+
+def _daily_values(points) -> list[dict]:
+    return [
+        {"date": str(point.get("date", ""))[:10], "value": int(point.get("value") or 0)}
+        for point in (points or [])
+    ]

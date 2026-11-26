@@ -6,6 +6,7 @@ from app.webmaster import (
     WebmasterError,
     get_host_summary,
     get_popular_queries,
+    get_query_history,
     get_user_id,
     list_hosts,
 )
@@ -129,3 +130,75 @@ def test_get_user_id_raises_on_bad_status():
     transport = httpx2.MockTransport(handler)
     with pytest.raises(WebmasterError):
         get_user_id(transport=transport)
+
+
+def test_get_query_history_requests_and_parses():
+    captured = {}
+
+    def handler(request):
+        captured["url"] = str(request.url)
+        captured["indicators"] = request.url.params.get_list("query_indicator")
+        captured["params"] = dict(request.url.params)
+        return httpx2.Response(
+            200,
+            json={
+                "indicators": {
+                    "TOTAL_SHOWS": [
+                        {"date": "2026-10-01T00:00:00.000+03:00", "value": 87637.0},
+                        {"date": "2026-10-02T00:00:00.000+03:00", "value": 90110.0},
+                    ],
+                    "TOTAL_CLICKS": [
+                        {"date": "2026-10-01T00:00:00.000+03:00", "value": 24102.0}
+                    ],
+                }
+            },
+        )
+
+    transport = httpx2.MockTransport(handler)
+    history = get_query_history(
+        1986275896,
+        "https:neolombard.ru:443",
+        "2026-10-01",
+        "2026-10-31",
+        transport=transport,
+    )
+
+    assert "/hosts/https:neolombard.ru:443/search-queries/all/history" in captured["url"]
+    assert captured["indicators"] == ["TOTAL_SHOWS", "TOTAL_CLICKS"]
+    assert captured["params"]["date_from"] == "2026-10-01"
+    assert captured["params"]["date_to"] == "2026-10-31"
+    assert history == {
+        "shows": [
+            {"date": "2026-10-01", "value": 87637},
+            {"date": "2026-10-02", "value": 90110},
+        ],
+        "clicks": [{"date": "2026-10-01", "value": 24102}],
+    }
+
+
+def test_get_query_history_without_clicks():
+    def handler(request):
+        return httpx2.Response(
+            200,
+            json={
+                "indicators": {
+                    "TOTAL_SHOWS": [
+                        {"date": "2026-10-01T00:00:00.000+03:00", "value": 120.0}
+                    ]
+                }
+            },
+        )
+
+    transport = httpx2.MockTransport(handler)
+    history = get_query_history(
+        1986275896,
+        "https:neolombard.ru:443",
+        "2026-10-01",
+        "2026-10-31",
+        transport=transport,
+    )
+
+    assert history == {
+        "shows": [{"date": "2026-10-01", "value": 120}],
+        "clicks": [],
+    }
