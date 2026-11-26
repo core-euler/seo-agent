@@ -25,8 +25,8 @@ def _indexing(webmaster: dict) -> list[str]:
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
     технические ошибки. Пустые разделы помечаются словом «нет». Разделы
-    индексации, топа страниц и поисковой видимости выводятся, если переданы
-    их данные.
+    индексации, топа страниц, поисковой видимости и просадок по страницам
+    выводятся, если переданы их данные.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
@@ -70,6 +70,21 @@ def format_report(data: dict) -> str:
         if top_pages:
             lines.extend(
                 f"{item['url']} — {item['pageviews']}" for item in top_pages
+            )
+        else:
+            lines.append("нет")
+    page_verdicts = data.get("page_verdicts")
+    if page_verdicts is not None:
+        lines.append("Просадки по страницам:")
+        if page_verdicts:
+            lines.extend(
+                "{} — просмотров {}, {} — {}".format(
+                    item["url"],
+                    item["pageviews"],
+                    item["verdict"],
+                    item["reason"],
+                )
+                for item in page_verdicts
             )
         else:
             lines.append("нет")

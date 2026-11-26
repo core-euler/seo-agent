@@ -221,3 +221,53 @@ def test_format_report_without_query_verdict():
     }
 
     assert "Поисковая видимость" not in format_report(data)
+
+
+def test_format_report_with_page_verdicts():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "top_pages": [{"url": "https://neolombard.ru/catalog/", "pageviews": 100}],
+        "page_verdicts": [
+            {
+                "url": "https://neolombard.ru/catalog/",
+                "pageviews": 100,
+                "verdict": "anomaly",
+                "reason": "вне коридора без объяснения",
+            }
+        ],
+    }
+
+    report = format_report(data)
+
+    assert (
+        "Просадки по страницам:\n"
+        "https://neolombard.ru/catalog/ — просмотров 100, "
+        "anomaly — вне коридора без объяснения" in report
+    )
+    assert report.index("Просадки по страницам:") > report.index("Топ страниц:")
+
+
+def test_format_report_page_verdicts_empty():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "page_verdicts": [],
+    }
+
+    assert "Просадки по страницам:\nнет" in format_report(data)
+
+
+def test_format_report_without_page_verdicts():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+    }
+
+    assert "Просадки по страницам" not in format_report(data)

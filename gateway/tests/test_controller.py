@@ -161,3 +161,25 @@ def test_build_report_from_traffic_with_query_verdict():
     )
 
     assert "Поисковая видимость: показов 840, norm — в пределах нормы" in text
+
+
+def test_build_report_from_traffic_with_page_verdicts():
+    text = build_report_from_traffic(
+        period="2026-11-16 — 2026-11-22",
+        current_traffic=[{"date": "2026-11-17", "visits": 120, "users": 90}],
+        baseline_traffic=[{"date": "2026-11-10", "visits": 100, "users": 80}],
+        history_visits=[100.0, 100.0, 100.0],
+        active_events=[],
+        technical_errors=[],
+        min_volume=30,
+        page_verdicts=[
+            {
+                "url": "https://neolombard.ru/catalog/",
+                "pageviews": 100,
+                "verdict": "anomaly",
+                "reason": "вне коридора без объяснения",
+            }
+        ],
+    )
+
+    assert "https://neolombard.ru/catalog/ — просмотров 100" in text

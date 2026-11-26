@@ -31,8 +31,9 @@ def build_live_report(
     перед ним. История — та же неделя за прошлые годы. Реестр читается с
     диска; если файла нет или он не разбирается, события считаются пустыми.
     Технические ошибки берутся из обхода страниц sitemap. Показы Вебмастера
-    сравниваются с той же неделей прошлых лет. Сетевые ошибки Метрики и
-    Вебмастера не перехватываются.
+    и просмотры страниц сравниваются с той же неделей прошлых лет; страницы
+    без истории пропускаются. Сетевые ошибки Метрики и Вебмастера не
+    перехватываются.
     """
     anchor_date = date.fromisoformat(anchor)
     current_start = (anchor_date - timedelta(days=6)).isoformat()
@@ -96,6 +97,43 @@ def build_live_report(
         "reason": shows_verdict["reason"],
     }
 
+    history_views = []
+    for period in previous_periods:
+        rows = metrika.get_top_pages(
+            counter_id,
+            period["date1"],
+            period["date2"],
+            limit=200,
+            transport=transport,
+        )
+        history_views.append({row["url"]: row["pageviews"] for row in rows})
+
+    page_verdicts = []
+    for page in top_pages:
+        views = [
+            views_by_url[page["url"]]
+            for views_by_url in history_views
+            if page["url"] in views_by_url
+        ]
+        if not views:
+            continue
+        verdict = classify_deviation(
+            page["pageviews"],
+            stats.median(views),
+            stats.std_dev(views),
+            events,
+            min_volume,
+        )
+        if verdict["verdict"] in ("anomaly", "expected"):
+            page_verdicts.append(
+                {
+                    "url": page["url"],
+                    "pageviews": page["pageviews"],
+                    "verdict": verdict["verdict"],
+                    "reason": verdict["reason"],
+                }
+            )
+
     return build_report_from_traffic(
         period=f"{current_start} — {anchor}",
         current_traffic=current,
@@ -107,4 +145,5 @@ def build_live_report(
         webmaster=indexing,
         top_pages=top_pages,
         query_verdict=query_verdict,
+        page_verdicts=page_verdicts,
     )

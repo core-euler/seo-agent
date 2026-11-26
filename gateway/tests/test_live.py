@@ -17,7 +17,7 @@ PAGE = """<html><head><title>Ломбард</title>
 <meta name="description" content="Займы под залог."></head></html>"""
 
 
-def _make_handler(calls):
+def _make_handler(calls, page_current=443, page_history=443):
     def handler(request):
         url = str(request.url)
         if "sitemap.xml" in url:
@@ -60,6 +60,9 @@ def _make_handler(calls):
             params = dict(request.url.params)
             calls.append(params)
             if params.get("dimensions") == "ym:pv:URL":
+                pageviews = (
+                    page_current if params["date1"] == "2026-11-11" else page_history
+                )
                 return httpx2.Response(
                     200,
                     json={
@@ -68,7 +71,7 @@ def _make_handler(calls):
                                 "dimensions": [
                                     {"name": "https://neolombard.ru/catalog/"}
                                 ],
-                                "metrics": [443.0],
+                                "metrics": [float(pageviews)],
                             }
                         ]
                     },
@@ -113,6 +116,30 @@ def test_build_live_report_builds_text():
     assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
     assert "https://neolombard.ru/catalog/ — 443" in text
     assert "Поисковая видимость: показов 840, anomaly — вне коридора без объяснения" in text
+    assert "Просадки по страницам:\nнет" in text
+
+
+def test_build_live_report_page_decline():
+    calls = []
+    transport = httpx2.MockTransport(
+        _make_handler(calls, page_current=100, page_history=443)
+    )
+
+    text = build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert (
+        "Просадки по страницам:\n"
+        "https://neolombard.ru/catalog/ — просмотров 100, "
+        "anomaly — вне коридора без объяснения"
+    ) in text
 
 
 def test_build_live_report_includes_scan_errors():

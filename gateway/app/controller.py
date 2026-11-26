@@ -17,12 +17,13 @@ def run_report(
     webmaster: dict | None = None,
     top_pages: list | None = None,
     query_verdict: dict | None = None,
+    page_verdicts: list | None = None,
 ) -> str:
     """Собирает один прогон: сравнение периодов, вердикт, текст отчёта.
 
     Вердикт выносится по визитам текущего периода. Данные Вебмастера, топ
-    страниц и вердикт по показам попадают в отчёт, только если переданы.
-    Возвращает готовый текст для чата.
+    страниц, вердикт по показам и просадки по страницам попадают в отчёт,
+    только если переданы. Возвращает готовый текст для чата.
     """
     delta = compare_periods(current_traffic, baseline_traffic)
     verdict = classify_deviation(
@@ -40,6 +41,8 @@ def run_report(
         data["top_pages"] = top_pages
     if query_verdict is not None:
         data["query_verdict"] = query_verdict
+    if page_verdicts is not None:
+        data["page_verdicts"] = page_verdicts
     return format_report(data)
 
 
@@ -54,6 +57,7 @@ def build_report_from_traffic(
     webmaster: dict | None = None,
     top_pages: list | None = None,
     query_verdict: dict | None = None,
+    page_verdicts: list | None = None,
 ) -> str:
     """Собирает отчёт, вычисляя норму из истории визитов.
 
@@ -73,4 +77,5 @@ def build_report_from_traffic(
         webmaster=webmaster,
         top_pages=top_pages,
         query_verdict=query_verdict,
+        page_verdicts=page_verdicts,
     )
