@@ -41,11 +41,17 @@ def _description(html: str) -> str:
     return ""
 
 
-def _fetch_page(url: str, transport=None) -> tuple[str, dict]:
+def _client(transport=None, client=None) -> httpx2.Client:
+    """Возвращает переданный клиент или создаёт новый с указанным транспортом."""
+    if client is not None:
+        return client
+    return httpx2.Client(transport=transport) if transport else httpx2.Client()
+
+
+def _fetch_page(url: str, transport=None, client=None) -> tuple[str, dict]:
     """Загружает страницу и разбирает её: текст ответа и сведения о странице."""
-    client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     try:
-        response = client.get(url, follow_redirects=True)
+        response = _client(transport, client).get(url, follow_redirects=True)
     except httpx2.HTTPError as exc:
         raise ScanError(f"страница недоступна: {exc}") from exc
     html = response.text
@@ -58,24 +64,24 @@ def _fetch_page(url: str, transport=None) -> tuple[str, dict]:
     }
 
 
-def check_page(url: str, transport=None) -> dict:
+def check_page(url: str, transport=None, client=None) -> dict:
     """Проверяет одну страницу: код ответа, редиректы, title и description.
 
     Редиректы проходятся до конца. Ошибочный код ответа не бросается, а
-    попадает в status. Сетевой сбой — ScanError.
+    попадает в status. Сетевой сбой — ScanError. Готовый клиент передаётся
+    параметром client, тогда новый не создаётся.
     """
-    return _fetch_page(url, transport)[1]
+    return _fetch_page(url, transport, client)[1]
 
 
-def fetch_robots(url: str, transport=None) -> str | None:
+def fetch_robots(url: str, transport=None, client=None) -> str | None:
     """Возвращает текст robots.txt.
 
     Отсутствие файла (404) — None, это не ошибка. Другой не-200 статус и
-    сетевой сбой — ScanError.
+    сетевой сбой — ScanError. Готовый клиент передаётся параметром client.
     """
-    client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     try:
-        response = client.get(url)
+        response = _client(transport, client).get(url)
     except httpx2.HTTPError as exc:
         raise ScanError(f"robots.txt недоступен: {exc}") from exc
     if response.status_code == 404:
@@ -131,46 +137,38 @@ def check_broken_links(urls: list[str], transport=None) -> list[dict]:
     return broken
 
 
-def scan_site(sitemap_url: str, transport=None, limit: int = 50) -> list[str]:
+def scan_site(sitemap_url: str, transport=None, limit: int = 5000) -> list[str]:
     """Обходит страницы из sitemap и возвращает найденные ошибки.
 
     Проверяются первые limit адресов. Ошибка страницы — код ответа от 400,
     пустой title или пустое description; у страницы с ошибочным кодом meta не
-    проверяется. Дополнительно проверяются внутренние ссылки страниц (каждая
-    один раз) и наличие robots.txt. Порядок ошибок — порядок обхода.
+    проверяется. Дополнительно проверяется наличие robots.txt. Все запросы
+    идут через один клиент с переиспользованием соединений. Порядок ошибок —
+    порядок обхода.
     """
     urls = fetch_sitemap(sitemap_url, transport=transport)[:limit]
     parts = urlsplit(sitemap_url)
     base_url = f"{parts.scheme}://{parts.netloc}"
 
     errors = []
-    links = []
-    for url in urls:
-        html, page = _fetch_page(url, transport)
-        if page["status"] >= 400:
-            errors.append(f"страница {url}: код {page['status']}")
-            continue
-        if not page["title"]:
-            errors.append(f"страница {url}: нет title")
-        if not page["description"]:
-            errors.append(f"страница {url}: нет description")
-        for link in extract_internal_links(html, base_url):
-            if link not in links:
-                links.append(link)
+    with _client(transport) as client:
+        for url in urls:
+            _, page = _fetch_page(url, client=client)
+            if page["status"] >= 400:
+                errors.append(f"страница {url}: код {page['status']}")
+                continue
+            if not page["title"]:
+                errors.append(f"страница {url}: нет title")
+            if not page["description"]:
+                errors.append(f"страница {url}: нет description")
 
-    for broken in check_broken_links(links, transport=transport):
-        if "status" in broken:
-            errors.append(f"ссылка {broken['url']}: код {broken['status']}")
+        robots_url = f"{base_url}/robots.txt"
+        try:
+            robots = fetch_robots(robots_url, client=client)
+        except ScanError as exc:
+            errors.append(f"robots.txt {robots_url}: {exc}")
         else:
-            errors.append(f"ссылка {broken['url']}: {broken['error']}")
-
-    robots_url = f"{base_url}/robots.txt"
-    try:
-        robots = fetch_robots(robots_url, transport=transport)
-    except ScanError as exc:
-        errors.append(f"robots.txt {robots_url}: {exc}")
-    else:
-        if robots is None:
-            errors.append(f"robots.txt {robots_url}: не найден")
+            if robots is None:
+                errors.append(f"robots.txt {robots_url}: не найден")
 
     return errors

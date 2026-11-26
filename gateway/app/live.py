@@ -144,7 +144,7 @@ def build_live_report(
             )
 
     try:
-        technical_errors = scan_site(sitemap_url, transport=transport)
+        technical_errors = scan_site(sitemap_url, transport=transport, limit=5000)
     except Exception as exc:
         print("Сканер недоступен, техошибки пропущены:", exc)
         technical_errors = []

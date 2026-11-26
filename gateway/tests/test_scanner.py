@@ -1,6 +1,8 @@
 import httpx2
 import pytest
 
+from app import scanner as scanner_module
+
 from app.scanner import (
     ScanError,
     check_broken_links,
@@ -252,13 +254,16 @@ LINKED_PAGE = """<html><head><title>Ломбард</title>
 <body><a href="/gone">Гарантии</a><a href="https://example.com/">Чужой</a></body></html>"""
 
 
-def test_scan_site_reports_broken_internal_links():
+def test_scan_site_skips_link_checks():
+    requested = []
+
     def handler(request):
         url = str(request.url)
         if url.endswith("sitemap.xml"):
             return httpx2.Response(200, text=ONE_PAGE_SITEMAP)
         if url.endswith("/robots.txt"):
             return httpx2.Response(200, text="User-agent: *")
+        requested.append(url)
         if url.endswith("/gone"):
             return httpx2.Response(404, text="нет страницы")
         return httpx2.Response(200, text=LINKED_PAGE)
@@ -266,7 +271,8 @@ def test_scan_site_reports_broken_internal_links():
     transport = httpx2.MockTransport(handler)
     errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
 
-    assert errors == ["ссылка https://neolombard.ru/gone: код 404"]
+    assert errors == []
+    assert requested == ["https://neolombard.ru/ok"]
 
 
 def test_scan_site_reports_missing_robots():
@@ -282,6 +288,42 @@ def test_scan_site_reports_missing_robots():
     errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
 
     assert errors == ["robots.txt https://neolombard.ru/robots.txt: не найден"]
+
+
+def test_scan_site_uses_single_client(monkeypatch):
+    created = []
+    real_client = httpx2.Client
+
+    def factory(*args, **kwargs):
+        created.append(1)
+        return real_client(*args, **kwargs)
+
+    monkeypatch.setattr(scanner_module.httpx2, "Client", factory)
+
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=SCAN_SITEMAP)
+        if url.endswith("/robots.txt"):
+            return httpx2.Response(200, text="User-agent: *")
+        return httpx2.Response(200, text=GOOD_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
+
+    assert len(created) == 2
+
+
+def test_check_page_with_client():
+    def handler(request):
+        return httpx2.Response(200, text=PAGE)
+
+    client = httpx2.Client(transport=httpx2.MockTransport(handler))
+    page = check_page("https://neolombard.ru/", client=client)
+
+    assert page["status"] == 200
+    assert page["title"] == "Ломбард в Москве"
+    assert page["description"] == "Займы под залог."
 
 
 def test_scan_site_healthy_page_with_links():
