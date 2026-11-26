@@ -89,3 +89,58 @@ def test_process_webhook_ignores_non_message():
     transport = httpx2.MockTransport(handler)
     payload = {"event": "ONIMBOTDELETE", "data": {}}
     assert process_webhook(payload, 39, "client1", transport=transport) is False
+
+
+EMPTY_SITEMAP = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></urlset>'
+)
+
+
+def test_process_webhook_accepts_report_without_yo():
+    sent = {}
+
+    def handler(request):
+        url = str(request.url)
+        if "sitemap.xml" in url:
+            return httpx2.Response(200, text=EMPTY_SITEMAP)
+        if "api.webmaster.yandex.net" in url:
+            if "summary" in url:
+                return httpx2.Response(
+                    200,
+                    json={
+                        "sqi": 500,
+                        "searchable_pages_count": 10,
+                        "excluded_pages_count": 1,
+                        "site_problems": {},
+                    },
+                )
+            if "all/history" in url:
+                return httpx2.Response(200, json={"indicators": {}})
+            return httpx2.Response(200, json={"user_id": 1986275896})
+        if "api-metrika.yandex.net" in url:
+            params = dict(request.url.params)
+            if params.get("dimensions") == "ym:pv:URL":
+                return httpx2.Response(200, json={"data": []})
+            return httpx2.Response(
+                200,
+                json={
+                    "data": [
+                        {
+                            "dimensions": [{"name": params["date1"]}],
+                            "metrics": [10.0, 8.0],
+                        }
+                    ]
+                },
+            )
+        sent["body"] = json.loads(request.content)
+        return httpx2.Response(200, json={"result": 1})
+
+    transport = httpx2.MockTransport(handler)
+    payload = {
+        "event": "ONIMBOTMESSAGEADD",
+        "data": {"PARAMS": {"MESSAGE": "ОТЧЕТ", "DIALOG_ID": "27"}},
+    }
+
+    assert process_webhook(payload, 39, "client1", transport=transport) is True
+    assert "Отчёт за" in sent["body"]["MESSAGE"]

@@ -1,12 +1,21 @@
 from app.report import build_report
 
 
+def normalize_command(text: str) -> str:
+    """Приводит команду к виду для сравнения.
+
+    Убирает пробелы по краям, опускает регистр и заменяет «ё» на «е».
+    """
+    return text.strip().lower().replace("ё", "е")
+
+
 def handle_message(text: str) -> str:
     help_text = "Используй команды 'отчёт', 'справка'"
+    command = normalize_command(text)
 
-    if text == "отчёт":
+    if command == "отчет":
         return build_report()
-    if text == "справка":
+    if command == "справка":
         return help_text
     return "Не знаю такую команду\n" + help_text
 

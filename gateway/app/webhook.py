@@ -2,7 +2,7 @@ from datetime import date
 
 from app import live
 from app.bitrix import send_message
-from app.bot import handle_message, handle_webhook_event
+from app.bot import handle_message, handle_webhook_event, normalize_command
 from app.config import settings
 
 
@@ -17,7 +17,7 @@ def process_webhook(payload: dict, bot_id: int, client_id: str, transport=None) 
     if result is None:
         return False
     dialog_id, text = result
-    if text.strip() == "отчёт":
+    if normalize_command(text) == "отчет":
         reply = live.build_live_report(
             settings.metrika_counter_id,
             date.today().isoformat(),
