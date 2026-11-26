@@ -41,25 +41,30 @@ def _description(html: str) -> str:
     return ""
 
 
-def check_page(url: str, transport=None) -> dict:
-    """Проверяет одну страницу: код ответа, редиректы, title и description.
-
-    Редиректы проходятся до конца. Ошибочный код ответа не бросается, а
-    попадает в status. Сетевой сбой — ScanError.
-    """
+def _fetch_page(url: str, transport=None) -> tuple[str, dict]:
+    """Загружает страницу и разбирает её: текст ответа и сведения о странице."""
     client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     try:
         response = client.get(url, follow_redirects=True)
     except httpx2.HTTPError as exc:
         raise ScanError(f"страница недоступна: {exc}") from exc
     html = response.text
-    return {
+    return html, {
         "status": response.status_code,
         "final_url": str(response.url),
         "redirect_count": len(response.history),
         "title": _title(html),
         "description": _description(html),
     }
+
+
+def check_page(url: str, transport=None) -> dict:
+    """Проверяет одну страницу: код ответа, редиректы, title и description.
+
+    Редиректы проходятся до конца. Ошибочный код ответа не бросается, а
+    попадает в status. Сетевой сбой — ScanError.
+    """
+    return _fetch_page(url, transport)[1]
 
 
 def fetch_robots(url: str, transport=None) -> str | None:
@@ -129,14 +134,19 @@ def check_broken_links(urls: list[str], transport=None) -> list[dict]:
 def scan_site(sitemap_url: str, transport=None, limit: int = 50) -> list[str]:
     """Обходит страницы из sitemap и возвращает найденные ошибки.
 
-    Проверяются первые limit адресов. Ошибка — код ответа от 400, пустой
-    title или пустое description. У страницы с ошибочным кодом meta не
-    проверяется. Порядок ошибок — порядок обхода.
+    Проверяются первые limit адресов. Ошибка страницы — код ответа от 400,
+    пустой title или пустое description; у страницы с ошибочным кодом meta не
+    проверяется. Дополнительно проверяются внутренние ссылки страниц (каждая
+    один раз) и наличие robots.txt. Порядок ошибок — порядок обхода.
     """
     urls = fetch_sitemap(sitemap_url, transport=transport)[:limit]
+    parts = urlsplit(sitemap_url)
+    base_url = f"{parts.scheme}://{parts.netloc}"
+
     errors = []
+    links = []
     for url in urls:
-        page = check_page(url, transport=transport)
+        html, page = _fetch_page(url, transport)
         if page["status"] >= 400:
             errors.append(f"страница {url}: код {page['status']}")
             continue
@@ -144,4 +154,23 @@ def scan_site(sitemap_url: str, transport=None, limit: int = 50) -> list[str]:
             errors.append(f"страница {url}: нет title")
         if not page["description"]:
             errors.append(f"страница {url}: нет description")
+        for link in extract_internal_links(html, base_url):
+            if link not in links:
+                links.append(link)
+
+    for broken in check_broken_links(links, transport=transport):
+        if "status" in broken:
+            errors.append(f"ссылка {broken['url']}: код {broken['status']}")
+        else:
+            errors.append(f"ссылка {broken['url']}: {broken['error']}")
+
+    robots_url = f"{base_url}/robots.txt"
+    try:
+        robots = fetch_robots(robots_url, transport=transport)
+    except ScanError as exc:
+        errors.append(f"robots.txt {robots_url}: {exc}")
+    else:
+        if robots is None:
+            errors.append(f"robots.txt {robots_url}: не найден")
+
     return errors

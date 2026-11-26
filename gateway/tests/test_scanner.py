@@ -228,6 +228,8 @@ def test_scan_site_limit_cuts_pages():
         url = str(request.url)
         if url.endswith("sitemap.xml"):
             return httpx2.Response(200, text=SCAN_SITEMAP)
+        if url.endswith("/robots.txt"):
+            return httpx2.Response(200, text="User-agent: *")
         requested.append(url)
         return httpx2.Response(404, text="нет страницы")
 
@@ -236,3 +238,60 @@ def test_scan_site_limit_cuts_pages():
 
     assert requested == ["https://neolombard.ru/missing"]
     assert errors == ["страница https://neolombard.ru/missing: код 404"]
+
+
+ONE_PAGE_SITEMAP = (
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+    "<url><loc>https://neolombard.ru/ok</loc></url>"
+    "</urlset>"
+)
+
+LINKED_PAGE = """<html><head><title>Ломбард</title>
+<meta name="description" content="Займы под залог."></head>
+<body><a href="/gone">Гарантии</a><a href="https://example.com/">Чужой</a></body></html>"""
+
+
+def test_scan_site_reports_broken_internal_links():
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=ONE_PAGE_SITEMAP)
+        if url.endswith("/robots.txt"):
+            return httpx2.Response(200, text="User-agent: *")
+        if url.endswith("/gone"):
+            return httpx2.Response(404, text="нет страницы")
+        return httpx2.Response(200, text=LINKED_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
+
+    assert errors == ["ссылка https://neolombard.ru/gone: код 404"]
+
+
+def test_scan_site_reports_missing_robots():
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=ONE_PAGE_SITEMAP)
+        if url.endswith("/robots.txt"):
+            return httpx2.Response(404, text="не найдено")
+        return httpx2.Response(200, text=GOOD_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    errors = scan_site("https://neolombard.ru/sitemap.xml", transport=transport)
+
+    assert errors == ["robots.txt https://neolombard.ru/robots.txt: не найден"]
+
+
+def test_scan_site_healthy_page_with_links():
+    def handler(request):
+        url = str(request.url)
+        if url.endswith("sitemap.xml"):
+            return httpx2.Response(200, text=ONE_PAGE_SITEMAP)
+        if url.endswith("/robots.txt"):
+            return httpx2.Response(200, text="User-agent: *")
+        return httpx2.Response(200, text=LINKED_PAGE)
+
+    transport = httpx2.MockTransport(handler)
+    assert scan_site("https://neolombard.ru/sitemap.xml", transport=transport) == []
