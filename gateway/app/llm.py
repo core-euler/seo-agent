@@ -18,7 +18,7 @@ def complete(model: str, system: str, user: str, transport=None) -> str:
     """
     url = f"{settings.llm_base_url.rstrip('/')}/chat/completions"
     headers = {
-        "Authorization": f"Bearer {settings.llm_api_key}",
+        "Authorization": f"Bearer {settings.llm_api_key.get_secret_value()}",
         "Content-Type": "application/json",
     }
     payload = {

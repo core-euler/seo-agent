@@ -1,4 +1,5 @@
 import pytest
+from pydantic import SecretStr
 import httpx2
 
 from app.config import settings
@@ -7,7 +8,7 @@ from app.metrika import MetrikaError, get_daily_traffic, get_top_pages, list_cou
 
 @pytest.fixture(autouse=True)
 def metrika_token(monkeypatch):
-    monkeypatch.setattr(settings, "yandex_oauth_token", "test-oauth")
+    monkeypatch.setattr(settings, "yandex_oauth_token", SecretStr("test-oauth"))
 
 
 def test_list_counters_requests_counters():

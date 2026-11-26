@@ -1,5 +1,6 @@
 import httpx2
 import pytest
+from pydantic import SecretStr
 
 from app.config import settings
 from app.webmaster import (
@@ -14,7 +15,7 @@ from app.webmaster import (
 
 @pytest.fixture(autouse=True)
 def webmaster_token(monkeypatch):
-    monkeypatch.setattr(settings, "yandex_oauth_token", "test-oauth")
+    monkeypatch.setattr(settings, "yandex_oauth_token", SecretStr("test-oauth"))
 
 
 def test_get_user_id_requests_user():

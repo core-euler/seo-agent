@@ -2,6 +2,7 @@ import json
 
 import httpx2
 import pytest
+from pydantic import SecretStr
 
 from app.config import settings
 from app.llm import LLMError, complete
@@ -10,7 +11,7 @@ from app.llm import LLMError, complete
 @pytest.fixture(autouse=True)
 def llm_settings(monkeypatch):
     monkeypatch.setattr(settings, "llm_base_url", "https://llm.example/v1")
-    monkeypatch.setattr(settings, "llm_api_key", "test-key")
+    monkeypatch.setattr(settings, "llm_api_key", SecretStr("test-key"))
 
 
 def test_complete_returns_text():

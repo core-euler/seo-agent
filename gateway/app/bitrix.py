@@ -20,7 +20,8 @@ def call(method: str, params: dict, transport=None) -> dict:
 
     Возвращает поле result. При наличии error бросает BitrixError.
     """
-    url = f"{settings.bitrix_webhook_url.rstrip('/')}/{method}"
+    webhook_url = settings.bitrix_webhook_url.get_secret_value()
+    url = f"{webhook_url.rstrip('/')}/{method}"
     client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     response = client.post(url, json=params)
     data = response.json()

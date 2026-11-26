@@ -11,7 +11,8 @@ class MetrikaError(Exception):
 
 def _get(path: str, params: dict | None, transport) -> dict:
     url = f"{BASE_URL}{path}"
-    headers = {"Authorization": f"OAuth {settings.yandex_oauth_token}"}
+    token = settings.yandex_oauth_token.get_secret_value()
+    headers = {"Authorization": f"OAuth {token}"}
     client = httpx2.Client(transport=transport) if transport else httpx2.Client()
     try:
         response = client.get(url, params=params, headers=headers)
