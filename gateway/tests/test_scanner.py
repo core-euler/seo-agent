@@ -7,10 +7,13 @@ from app.scanner import (
     ScanError,
     check_broken_links,
     check_page,
+    compute_fingerprint,
     extract_internal_links,
     fetch_robots,
     scan_site,
+    scan_site_incremental,
 )
+from app.fingerprints import save_fingerprints
 
 PAGE = """<html><head>
 <title>Ломбард в Москве</title>
@@ -337,3 +340,61 @@ def test_scan_site_healthy_page_with_links():
 
     transport = httpx2.MockTransport(handler)
     assert scan_site("https://neolombard.ru/sitemap.xml", transport=transport) == []
+
+
+def test_compute_fingerprint_same_page():
+    page = {"status": 200, "title": "Ломбард", "description": "Займы под залог."}
+
+    assert compute_fingerprint(page) == compute_fingerprint(dict(page))
+
+
+def test_compute_fingerprint_different_title():
+    first = {"status": 200, "title": "Ломбард", "description": "Займы под залог."}
+    second = {"status": 200, "title": "Ломбард в Москве", "description": "Займы под залог."}
+
+    assert compute_fingerprint(first) != compute_fingerprint(second)
+
+
+NO_TITLE_URL = "https://neolombard.ru/notitle"
+NO_TITLE_PAGE_INFO = {"status": 200, "title": "", "description": "Займы под залог."}
+
+
+def _incremental_handler(request):
+    url = str(request.url)
+    if url.endswith("sitemap.xml"):
+        return httpx2.Response(200, text=ONE_PAGE_SITEMAP.replace("/ok", "/notitle"))
+    if url.endswith("/robots.txt"):
+        return httpx2.Response(200, text="User-agent: *")
+    return httpx2.Response(200, text=NO_TITLE_PAGE)
+
+
+def test_scan_site_incremental_skips_unchanged(tmp_path):
+    fingerprints_path = str(tmp_path / "fingerprints.json")
+    save_fingerprints(
+        fingerprints_path, {NO_TITLE_URL: compute_fingerprint(NO_TITLE_PAGE_INFO)}
+    )
+
+    transport = httpx2.MockTransport(_incremental_handler)
+    errors, updated = scan_site_incremental(
+        "https://neolombard.ru/sitemap.xml",
+        fingerprints_path,
+        transport=transport,
+    )
+
+    assert errors == []
+    assert updated == {NO_TITLE_URL: compute_fingerprint(NO_TITLE_PAGE_INFO)}
+
+
+def test_scan_site_incremental_reports_changed(tmp_path):
+    fingerprints_path = str(tmp_path / "fingerprints.json")
+    save_fingerprints(fingerprints_path, {NO_TITLE_URL: "старый отпечаток"})
+
+    transport = httpx2.MockTransport(_incremental_handler)
+    errors, updated = scan_site_incremental(
+        "https://neolombard.ru/sitemap.xml",
+        fingerprints_path,
+        transport=transport,
+    )
+
+    assert errors == [f"страница {NO_TITLE_URL}: нет title"]
+    assert updated[NO_TITLE_URL] == compute_fingerprint(NO_TITLE_PAGE_INFO)

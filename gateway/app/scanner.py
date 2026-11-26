@@ -1,8 +1,10 @@
+import hashlib
 import re
 from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx2
 
+from app.fingerprints import load_fingerprints
 from app.sitemap import fetch_sitemap
 
 TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
@@ -172,3 +174,59 @@ def scan_site(sitemap_url: str, transport=None, limit: int = 5000) -> list[str]:
                 errors.append(f"robots.txt {robots_url}: не найден")
 
     return errors
+
+
+def compute_fingerprint(page: dict) -> str:
+    """Считает отпечаток страницы по коду ответа, title и description."""
+    source = "{}|{}|{}".format(
+        page["status"], page["title"], page["description"]
+    )
+    return hashlib.md5(source.encode("utf-8")).hexdigest()
+
+
+def scan_site_incremental(
+    sitemap_url: str,
+    fingerprints_path: str,
+    transport=None,
+    limit: int = 5000,
+) -> tuple[list[str], dict[str, str]]:
+    """Обходит страницы из sitemap, пропуская неизменённые.
+
+    Отпечатки прошлого обхода читаются из файла: совпавший отпечаток
+    означает, что страницу не проверяем. Для изменённых страниц ошибки
+    считаются как в полном обходе, отпечаток обновляется. robots.txt
+    проверяется всегда. Возвращает ошибки и обновлённые отпечатки; сохранение
+    остаётся за вызывающим.
+    """
+    urls = fetch_sitemap(sitemap_url, transport=transport)[:limit]
+    loaded = load_fingerprints(fingerprints_path)
+    parts = urlsplit(sitemap_url)
+    base_url = f"{parts.scheme}://{parts.netloc}"
+
+    errors = []
+    updated = dict(loaded)
+    with _client(transport) as client:
+        for url in urls:
+            _, page = _fetch_page(url, client=client)
+            fingerprint = compute_fingerprint(page)
+            if loaded.get(url) == fingerprint:
+                continue
+            updated[url] = fingerprint
+            if page["status"] >= 400:
+                errors.append(f"страница {url}: код {page['status']}")
+                continue
+            if not page["title"]:
+                errors.append(f"страница {url}: нет title")
+            if not page["description"]:
+                errors.append(f"страница {url}: нет description")
+
+        robots_url = f"{base_url}/robots.txt"
+        try:
+            robots = fetch_robots(robots_url, client=client)
+        except ScanError as exc:
+            errors.append(f"robots.txt {robots_url}: {exc}")
+        else:
+            if robots is None:
+                errors.append(f"robots.txt {robots_url}: не найден")
+
+    return errors, updated
