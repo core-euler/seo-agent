@@ -32,8 +32,9 @@ def build_live_report(
     диска; если файла нет или он не разбирается, события считаются пустыми.
     Технические ошибки берутся из обхода страниц sitemap. Показы Вебмастера
     и просмотры страниц сравниваются с той же неделей прошлых лет; страницы
-    без истории пропускаются. Сетевые ошибки Метрики и Вебмастера не
-    перехватываются.
+    без истории пропускаются. Недоступный Вебмастер и сканер не валят отчёт:
+    их разделы просто не попадают в текст. Сетевые ошибки Метрики
+    пробрасываются — без трафика отчёт не собрать.
     """
     anchor_date = date.fromisoformat(anchor)
     current_start = (anchor_date - timedelta(days=6)).isoformat()
@@ -63,39 +64,44 @@ def build_live_report(
     except EventsError:
         events = []
 
-    user_id = webmaster.get_user_id(transport=transport)
-    indexing = webmaster.get_host_summary(user_id, host_id, transport=transport)
+    indexing = None
+    query_verdict = None
+    try:
+        user_id = webmaster.get_user_id(transport=transport)
+        indexing = webmaster.get_host_summary(user_id, host_id, transport=transport)
 
-    current_shows = _shows_total(
-        webmaster.get_query_history(
-            user_id, host_id, current_start, anchor, transport=transport
-        )
-    )
-    history_shows = []
-    for period in previous_periods:
-        history_shows.append(
-            _shows_total(
-                webmaster.get_query_history(
-                    user_id,
-                    host_id,
-                    period["date1"],
-                    period["date2"],
-                    transport=transport,
-                )
+        current_shows = _shows_total(
+            webmaster.get_query_history(
+                user_id, host_id, current_start, anchor, transport=transport
             )
         )
-    shows_verdict = classify_deviation(
-        current_shows,
-        stats.median(history_shows),
-        stats.std_dev(history_shows),
-        events,
-        min_volume,
-    )
-    query_verdict = {
-        "shows": current_shows,
-        "verdict": shows_verdict["verdict"],
-        "reason": shows_verdict["reason"],
-    }
+        history_shows = []
+        for period in previous_periods:
+            history_shows.append(
+                _shows_total(
+                    webmaster.get_query_history(
+                        user_id,
+                        host_id,
+                        period["date1"],
+                        period["date2"],
+                        transport=transport,
+                    )
+                )
+            )
+        shows_verdict = classify_deviation(
+            current_shows,
+            stats.median(history_shows),
+            stats.std_dev(history_shows),
+            events,
+            min_volume,
+        )
+        query_verdict = {
+            "shows": current_shows,
+            "verdict": shows_verdict["verdict"],
+            "reason": shows_verdict["reason"],
+        }
+    except Exception as exc:
+        print("Вебмастер недоступен, разделы пропущены:", exc)
 
     history_views = []
     for period in previous_periods:
@@ -137,13 +143,19 @@ def build_live_report(
                 }
             )
 
+    try:
+        technical_errors = scan_site(sitemap_url, transport=transport)
+    except Exception as exc:
+        print("Сканер недоступен, техошибки пропущены:", exc)
+        technical_errors = []
+
     return build_report_from_traffic(
         period=f"{current_start} — {anchor}",
         current_traffic=current,
         baseline_traffic=baseline,
         history_visits=history_visits,
         active_events=events,
-        technical_errors=scan_site(sitemap_url, transport=transport),
+        technical_errors=technical_errors,
         min_volume=min_volume,
         webmaster=indexing,
         top_pages=top_pages,

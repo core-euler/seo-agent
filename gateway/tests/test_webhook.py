@@ -144,3 +144,29 @@ def test_process_webhook_accepts_report_without_yo():
 
     assert process_webhook(payload, 39, "client1", transport=transport) is True
     assert "Отчёт за" in sent["body"]["MESSAGE"]
+
+
+def test_process_webhook_reports_live_failure(monkeypatch):
+    from app import webhook as webhook_module
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("Метрика недоступна")
+
+    monkeypatch.setattr(webhook_module.live, "build_live_report", broken)
+
+    sent = {}
+
+    def handler(request):
+        sent["body"] = json.loads(request.content)
+        return httpx2.Response(200, json={"result": 1})
+
+    transport = httpx2.MockTransport(handler)
+    payload = {
+        "event": "ONIMBOTMESSAGEADD",
+        "data": {"PARAMS": {"MESSAGE": "отчёт", "DIALOG_ID": "27"}},
+    }
+
+    assert process_webhook(payload, 39, "client1", transport=transport) is True
+    assert sent["body"]["MESSAGE"] == (
+        "Не удалось собрать отчёт: Метрика недоступна. Попробуйте позже."
+    )

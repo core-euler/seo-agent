@@ -18,12 +18,16 @@ PAGE = """<html><head><title>Ломбард</title>
 <meta name="description" content="Займы под залог."></head></html>"""
 
 
-def _make_handler(calls, page_current=443, page_history=443):
+def _make_handler(calls, page_current=443, page_history=443, down=()):
     def handler(request):
         url = str(request.url)
         if "sitemap.xml" in url:
+            if "sitemap" in down:
+                raise httpx2.ConnectError("sitemap недоступен")
             return httpx2.Response(200, text=SITEMAP)
         if "api.webmaster.yandex.net" in url:
+            if "webmaster" in down:
+                raise httpx2.ConnectError("Вебмастер недоступен")
             if "summary" in url:
                 return httpx2.Response(
                     200,
@@ -232,3 +236,42 @@ def test_build_live_report_requests_history_years():
         assert date1.weekday() == 0
         assert date2.weekday() == 6
         assert date1.isocalendar().week == anchor_date.isocalendar().week
+
+
+def test_build_live_report_without_webmaster():
+    calls = []
+    transport = httpx2.MockTransport(_make_handler(calls, down=("webmaster",)))
+
+    text = build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert "2026-11-11 — 2026-11-17" in text
+    assert "визитов 50, было 100" in text
+    assert "Индексация" not in text
+    assert "Поисковая видимость" not in text
+
+
+def test_build_live_report_without_scanner():
+    calls = []
+    transport = httpx2.MockTransport(_make_handler(calls, down=("sitemap",)))
+
+    text = build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert "2026-11-11 — 2026-11-17" in text
+    assert "Индексация: ИКС 500" in text
+    assert "Технические ошибки:\nнет" in text
