@@ -15,7 +15,7 @@ def test_run_report_anomaly():
 
     assert "2026-11-16 — 2026-11-22" in text
     assert "Аномалии:" in text
-    assert "- вне коридора без объяснения" in text
+    assert "- отклонение от обычного уровня" in text
     assert "- 404 на /old-page/" in text
 
 
@@ -160,7 +160,7 @@ def test_build_report_from_traffic_with_query_verdict():
         },
     )
 
-    assert "Поисковая видимость: показов 840, norm — в пределах нормы" in text
+    assert "Поисковая видимость: показов 840, норма — в пределах нормы" in text
 
 
 def test_build_report_from_traffic_with_page_verdicts():
@@ -175,11 +175,16 @@ def test_build_report_from_traffic_with_page_verdicts():
         page_verdicts=[
             {
                 "url": "https://neolombard.ru/catalog/",
-                "pageviews": 100,
+                "pageviews": 207,
+                "median": 320.0,
+                "change_pct": -35.3,
                 "verdict": "anomaly",
                 "reason": "вне коридора без объяснения",
             }
         ],
     )
 
-    assert "https://neolombard.ru/catalog/ — просмотров 100" in text
+    assert (
+        "https://neolombard.ru/catalog/ — просмотров 207, медиана 320, "
+        "изменение -35.3%, аномалия — отклонение от обычного уровня"
+    ) in text

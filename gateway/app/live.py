@@ -117,18 +117,21 @@ def build_live_report(
         ]
         if not views:
             continue
+        median = stats.median(views)
         verdict = classify_deviation(
-            page["pageviews"],
-            stats.median(views),
-            stats.std_dev(views),
-            events,
-            min_volume,
+            page["pageviews"], median, stats.std_dev(views), events, min_volume
         )
         if verdict["verdict"] in ("anomaly", "expected"):
             page_verdicts.append(
                 {
                     "url": page["url"],
                     "pageviews": page["pageviews"],
+                    "median": median,
+                    "change_pct": (
+                        round((page["pageviews"] - median) / median * 100, 1)
+                        if median
+                        else None
+                    ),
                     "verdict": verdict["verdict"],
                     "reason": verdict["reason"],
                 }

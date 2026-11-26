@@ -2,6 +2,26 @@ def build_report():
     return "Отчёт за период: данные появятся позже"
 
 
+VERDICTS = {
+    "norm": "норма",
+    "expected": "ожидаемо",
+    "anomaly": "аномалия",
+    "noise": "шум",
+}
+
+REASONS = {
+    "вне коридора без объяснения": "отклонение от обычного уровня",
+}
+
+
+def _verdict(verdict: str) -> str:
+    return VERDICTS.get(verdict, verdict)
+
+
+def _reason(reason: str) -> str:
+    return REASONS.get(reason, reason)
+
+
 def _items(lines: list[str]) -> str:
     return "\n".join(f"- {line}" for line in lines) if lines else "нет"
 
@@ -22,28 +42,51 @@ def _indexing(webmaster: dict) -> list[str]:
     ]
 
 
+def _page_line(item: dict) -> str:
+    if item.get("change_pct") is None:
+        change = "изменение не применимо"
+    else:
+        change = f"изменение {item['change_pct']}%"
+    return "{} — просмотров {}, медиана {}, {}, {} — {}".format(
+        item["url"],
+        item["pageviews"],
+        f"{item.get('median', 0):g}",
+        change,
+        _verdict(item["verdict"]),
+        _reason(item["reason"]),
+    )
+
+
 def format_report(data: dict) -> str:
     """Собирает текст отчёта для чата: сводка, аномалии, ожидаемые, норма,
-    технические ошибки. Пустые разделы помечаются словом «нет». Разделы
-    индексации, топа страниц, поисковой видимости и просадок по страницам
-    выводятся, если переданы их данные.
+    технические ошибки. Вердикты и причины выводятся по-русски. Пустые
+    разделы помечаются словом «нет». Разделы индексации, топа страниц,
+    поисковой видимости и просадок по страницам выводятся, если переданы их
+    данные; просадки по страницам дублируются в аномалиях и ожидаемых.
     """
     delta = data["delta"]
     if delta["change_pct"] is None:
         change = "не применимо"
     else:
         change = f"{delta['change_pct']}%"
+    page_verdicts = data.get("page_verdicts") or []
     anomalies = [
-        item["reason"] for item in data["verdicts"] if item["verdict"] == "anomaly"
+        _reason(item["reason"])
+        for item in data["verdicts"]
+        if item["verdict"] == "anomaly"
     ]
+    anomalies += [_page_line(item) for item in page_verdicts if item["verdict"] == "anomaly"]
     expected = [
         (
-            f"{item['reason']}: {', '.join(item['events'])}"
+            f"{_reason(item['reason'])}: {', '.join(item['events'])}"
             if item.get("events")
-            else item["reason"]
+            else _reason(item["reason"])
         )
         for item in data["verdicts"]
         if item["verdict"] == "expected"
+    ]
+    expected += [
+        _page_line(item) for item in page_verdicts if item["verdict"] == "expected"
     ]
     lines = [
         f"Отчёт за {data['period']}",
@@ -57,8 +100,8 @@ def format_report(data: dict) -> str:
         lines.append(
             "Поисковая видимость: показов {}, {} — {}".format(
                 query_verdict["shows"],
-                query_verdict["verdict"],
-                query_verdict["reason"],
+                _verdict(query_verdict["verdict"]),
+                _reason(query_verdict["reason"]),
             )
         )
     webmaster = data.get("webmaster")
@@ -73,19 +116,10 @@ def format_report(data: dict) -> str:
             )
         else:
             lines.append("нет")
-    page_verdicts = data.get("page_verdicts")
-    if page_verdicts is not None:
+    if data.get("page_verdicts") is not None:
         lines.append("Просадки по страницам:")
         if page_verdicts:
-            lines.extend(
-                "{} — просмотров {}, {} — {}".format(
-                    item["url"],
-                    item["pageviews"],
-                    item["verdict"],
-                    item["reason"],
-                )
-                for item in page_verdicts
-            )
+            lines.extend(_page_line(item) for item in page_verdicts)
         else:
             lines.append("нет")
     lines.extend(

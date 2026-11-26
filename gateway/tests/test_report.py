@@ -34,7 +34,7 @@ def test_format_report_full():
         "\n"
         "Сводка трафика: визитов 120, было 100, изменение 20.0%\n"
         "Аномалии:\n"
-        "- вне коридора без объяснения\n"
+        "- отклонение от обычного уровня\n"
         "Ожидаемые:\n"
         "- совпадает с событием: акция, остановка рекламы\n"
         "Норма: остальное в норме\n"
@@ -206,10 +206,29 @@ def test_format_report_with_query_verdict():
     report = format_report(data)
 
     assert (
-        "Поисковая видимость: показов 840, anomaly — вне коридора без объяснения"
-        in report
+        "Поисковая видимость: показов 840, аномалия — "
+        "отклонение от обычного уровня" in report
     )
     assert report.index("Поисковая видимость:") > report.index("Сводка трафика:")
+
+
+def test_format_report_query_verdict_expected():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "query_verdict": {
+            "shows": 840,
+            "verdict": "expected",
+            "reason": "совпадает с событием",
+        },
+    }
+
+    assert (
+        "Поисковая видимость: показов 840, ожидаемо — совпадает с событием"
+        in format_report(data)
+    )
 
 
 def test_format_report_without_query_verdict():
@@ -223,31 +242,97 @@ def test_format_report_without_query_verdict():
     assert "Поисковая видимость" not in format_report(data)
 
 
+PAGE_DECLINE = {
+    "url": "https://neolombard.ru/catalog/",
+    "pageviews": 207,
+    "median": 320.0,
+    "change_pct": -35.3,
+    "verdict": "anomaly",
+    "reason": "вне коридора без объяснения",
+}
+PAGE_DECLINE_LINE = (
+    "https://neolombard.ru/catalog/ — просмотров 207, медиана 320, "
+    "изменение -35.3%, аномалия — отклонение от обычного уровня"
+)
+
+
 def test_format_report_with_page_verdicts():
     data = {
         "period": "2026-11-16 — 2026-11-22",
         "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
         "verdicts": [],
         "technical_errors": [],
-        "top_pages": [{"url": "https://neolombard.ru/catalog/", "pageviews": 100}],
-        "page_verdicts": [
-            {
-                "url": "https://neolombard.ru/catalog/",
-                "pageviews": 100,
-                "verdict": "anomaly",
-                "reason": "вне коридора без объяснения",
-            }
+        "top_pages": [{"url": "https://neolombard.ru/catalog/", "pageviews": 207}],
+        "page_verdicts": [PAGE_DECLINE],
+    }
+
+    report = format_report(data)
+
+    assert f"Просадки по страницам:\n{PAGE_DECLINE_LINE}" in report
+    assert report.index("Просадки по страницам:") > report.index("Топ страниц:")
+
+
+def test_format_report_page_anomaly_in_anomalies():
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [
+            {"verdict": "anomaly", "reason": "вне коридора без объяснения"}
         ],
+        "technical_errors": [],
+        "page_verdicts": [PAGE_DECLINE],
+    }
+
+    report = format_report(data)
+
+    assert "Аномалии:\n" in report
+    assert "- отклонение от обычного уровня" in report
+    assert f"- {PAGE_DECLINE_LINE}" in report
+
+
+def test_format_report_page_expected_in_expected():
+    page = {
+        "url": "https://neolombard.ru/uslugi/",
+        "pageviews": 90,
+        "median": 100.0,
+        "change_pct": -10.0,
+        "verdict": "expected",
+        "reason": "совпадает с событием",
+    }
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "page_verdicts": [page],
     }
 
     report = format_report(data)
 
     assert (
-        "Просадки по страницам:\n"
-        "https://neolombard.ru/catalog/ — просмотров 100, "
-        "anomaly — вне коридора без объяснения" in report
+        "- https://neolombard.ru/uslugi/ — просмотров 90, медиана 100, "
+        "изменение -10.0%, ожидаемо — совпадает с событием" in report
     )
-    assert report.index("Просадки по страницам:") > report.index("Топ страниц:")
+
+
+def test_format_report_page_change_not_applicable():
+    page = {
+        "url": "https://neolombard.ru/new/",
+        "pageviews": 15,
+        "median": 0.0,
+        "change_pct": None,
+        "verdict": "anomaly",
+        "reason": "вне коридора без объяснения",
+    }
+    data = {
+        "period": "2026-11-16 — 2026-11-22",
+        "delta": {"current_visits": 100, "baseline_visits": 100, "change_pct": 0.0},
+        "verdicts": [],
+        "technical_errors": [],
+        "page_verdicts": [page],
+    }
+
+    assert "медиана 0, изменение не применимо, аномалия" in format_report(data)
 
 
 def test_format_report_page_verdicts_empty():
@@ -260,6 +345,7 @@ def test_format_report_page_verdicts_empty():
     }
 
     assert "Просадки по страницам:\nнет" in format_report(data)
+    assert "Аномалии:\nнет" in format_report(data)
 
 
 def test_format_report_without_page_verdicts():

@@ -2,6 +2,7 @@ from datetime import date
 
 import httpx2
 
+from app import live
 from app.live import build_live_report
 
 ANCHOR = "2026-11-17"
@@ -115,7 +116,7 @@ def test_build_live_report_builds_text():
     assert "Ожидаемые:\nнет" in text
     assert "Индексация: ИКС 500, страниц в поиске 5932, исключено 1716" in text
     assert "https://neolombard.ru/catalog/ — 443" in text
-    assert "Поисковая видимость: показов 840, anomaly — вне коридора без объяснения" in text
+    assert "Поисковая видимость: показов 840, аномалия — отклонение от обычного уровня" in text
     assert "Просадки по страницам:\nнет" in text
 
 
@@ -137,9 +138,45 @@ def test_build_live_report_page_decline():
 
     assert (
         "Просадки по страницам:\n"
-        "https://neolombard.ru/catalog/ — просмотров 100, "
-        "anomaly — вне коридора без объяснения"
+        "https://neolombard.ru/catalog/ — просмотров 100, медиана 443, "
+        "изменение -77.4%, аномалия — отклонение от обычного уровня"
     ) in text
+
+
+def test_build_live_report_page_verdict_details(monkeypatch):
+    captured = {}
+
+    def fake_report(**kwargs):
+        captured.update(kwargs)
+        return "отчёт"
+
+    monkeypatch.setattr(live, "build_report_from_traffic", fake_report)
+
+    calls = []
+    transport = httpx2.MockTransport(
+        _make_handler(calls, page_current=207, page_history=320)
+    )
+
+    build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert captured["page_verdicts"] == [
+        {
+            "url": "https://neolombard.ru/catalog/",
+            "pageviews": 207,
+            "median": 320.0,
+            "change_pct": -35.3,
+            "verdict": "anomaly",
+            "reason": "вне коридора без объяснения",
+        }
+    ]
 
 
 def test_build_live_report_includes_scan_errors():
