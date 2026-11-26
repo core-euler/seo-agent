@@ -275,3 +275,33 @@ def test_build_live_report_without_scanner():
     assert "2026-11-11 — 2026-11-17" in text
     assert "Индексация: ИКС 500" in text
     assert "Технические ошибки:\nнет" in text
+
+
+def test_build_live_report_uses_scan_limit(monkeypatch):
+    from app.config import settings
+
+    captured = {}
+
+    def fake_scan(sitemap_url, transport=None, limit=0):
+        captured["sitemap_url"] = sitemap_url
+        captured["limit"] = limit
+        return []
+
+    monkeypatch.setattr(live, "scan_site", fake_scan)
+    monkeypatch.setattr(settings, "scan_limit", 7)
+
+    calls = []
+    transport = httpx2.MockTransport(_make_handler(calls))
+
+    build_live_report(
+        counter_id=86162049,
+        anchor=ANCHOR,
+        events_path="/nonexistent/events.json",
+        sitemap_url=SITEMAP_URL,
+        host_id=HOST_ID,
+        min_volume=30,
+        transport=transport,
+    )
+
+    assert captured["sitemap_url"] == SITEMAP_URL
+    assert captured["limit"] == 7

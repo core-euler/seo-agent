@@ -1,6 +1,7 @@
 from datetime import date, timedelta
 
 from app import metrika, periods, stats, webmaster
+from app.config import settings
 from app.controller import build_report_from_traffic
 from app.events import EventsError, active_events, load_events
 from app.filter import classify_deviation
@@ -144,7 +145,9 @@ def build_live_report(
             )
 
     try:
-        technical_errors = scan_site(sitemap_url, transport=transport, limit=5000)
+        technical_errors = scan_site(
+            sitemap_url, transport=transport, limit=settings.scan_limit
+        )
     except Exception as exc:
         print("Сканер недоступен, техошибки пропущены:", exc)
         technical_errors = []
