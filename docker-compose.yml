@@ -1,0 +1,10 @@
+services:
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./gateway/bot_state.json:/app/bot_state.json
